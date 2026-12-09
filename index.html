@@ -56,7 +56,7 @@
       </div>
 
       <div class="flex flex-nowrap items-center gap-1.5 sm:gap-2 shrink-0">
-        <button type="button" onclick="openFamilySyncModal()" class="px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition whitespace-nowrap">
+        <button id="family-sync-btn" type="button" onclick="openFamilySyncModal()" class="px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition whitespace-nowrap">
           👨‍👩‍👧‍👦 가족과의 연동
         </button>
         <button type="button" onclick="exportBackupFile()" class="px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition whitespace-nowrap">
@@ -417,6 +417,7 @@
     function sanitizeSyncCode(raw) {
       return String(raw || '').trim().toLowerCase().replace(/[^a-z0-9가-힣_-]/g, '');
     }
+    window.sanitizeSyncCode = sanitizeSyncCode;
 
     function getFamilyDocRef(code) {
       const safeCode = sanitizeSyncCode(code);
@@ -618,6 +619,37 @@
     function updateCloudBadge(text) {
       const modalStatus = document.getElementById('sync-modal-status');
       if (modalStatus) modalStatus.textContent = text;
+      const syncBtn = document.getElementById('family-sync-btn');
+      const isConnected = Boolean(sanitizeSyncCode(window.appState?.syncKey)) && !String(text).includes('입력해 주세요');
+      if (syncBtn) {
+        syncBtn.className = isConnected
+          ? 'px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition whitespace-nowrap'
+          : 'px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition whitespace-nowrap';
+      }
+    }
+    window.updateCloudBadge = updateCloudBadge;
+
+    const KV_BASE = 'https://keyvalue.immanuel.co/api/KeyVal';
+
+    async function fetchRemoteByKeyValue(code) {
+      const roomKey = await getGunRoomKey(code);
+      const res = await fetch(`${KV_BASE}/GetValue/${encodeURIComponent(roomKey)}/${encodeURIComponent(roomKey)}`, {
+        method: 'GET',
+        cache: 'no-store'
+      });
+      if (!res.ok) return null;
+      const rawText = await res.text();
+      if (!rawText || rawText === 'null' || rawText === '""') return null;
+      const unquoted = rawText.startsWith('"') && rawText.endsWith('"') ? JSON.parse(rawText) : rawText;
+      return typeof unquoted === 'string' ? JSON.parse(unquoted) : unquoted;
+    }
+
+    async function pushRemoteByKeyValue(code, payloadObj) {
+      const roomKey = await getGunRoomKey(code);
+      const encodedVal = encodeURIComponent(JSON.stringify(payloadObj));
+      await fetch(`${KV_BASE}/UpdateValue/${encodeURIComponent(roomKey)}/${encodeURIComponent(roomKey)}/${encodedVal}`, {
+        method: 'POST'
+      });
     }
 
     function applyGunRecord(record) {
@@ -704,42 +736,45 @@
       }
 
       const roomKey = await getGunRoomKey(code);
-      // 전송 전 클라우드 최신 기록을 한 번 당겨와 먼저 합친 뒤 내보냄
-      gun.get(roomKey).once(latest => {
-        if (latest && latest.payload && !cloudCtx.isApplyingRemote) {
-          try {
-            const parsedLatest = typeof latest.payload === 'string' ? JSON.parse(latest.payload) : latest.payload;
-            cloudCtx.isApplyingRemote = true;
-            mergeRemotePayloadIntoLocal(parsedLatest);
-          } catch (_) {
-          } finally {
-            cloudCtx.isApplyingRemote = false;
-          }
+      const nowTs = Date.now();
+      cloudCtx.lastPushAt = nowTs;
+
+      try {
+        const latestKv = await fetchRemoteByKeyValue(code);
+        if (latestKv && latestKv.children && !cloudCtx.isApplyingRemote) {
+          cloudCtx.isApplyingRemote = true;
+          mergeRemotePayloadIntoLocal(latestKv);
+          cloudCtx.isApplyingRemote = false;
         }
+      } catch (_) {
+        cloudCtx.isApplyingRemote = false;
+      }
 
-        const nowTs = Date.now();
-        cloudCtx.lastPushAt = nowTs;
-        const payloadStr = JSON.stringify({
-          syncKey: code,
-          updatedAt: nowTs,
-          children: window.appState.children
-        });
+      const payloadObj = {
+        syncKey: code,
+        updatedAt: nowTs,
+        children: window.appState.children
+      };
+      const payloadStr = JSON.stringify(payloadObj);
 
-        gun.get(roomKey).put({
-          updatedAt: nowTs,
-          payload: payloadStr
-        });
-
-        window.saveLocalOnlyState();
-        window.renderAll();
-        const now = new Date();
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mm = String(now.getMinutes()).padStart(2, '0');
-        updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
-        if (forceNotify) {
-          window.showToast(`👨‍👩‍👧‍👦 [${code}] 비밀번호로 모든 기기 기록이 연동되었어요!`, 'success');
-        }
+      gun.get(roomKey).put({
+        updatedAt: nowTs,
+        payload: payloadStr
       });
+
+      try {
+        await pushRemoteByKeyValue(code, payloadObj);
+      } catch (_) {}
+
+      window.saveLocalOnlyState();
+      window.renderAll();
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
+      if (forceNotify) {
+        window.showToast(`👨‍👩‍👧‍👦 [${code}] 비밀번호로 모든 기기 기록이 연동되었어요!`, 'success');
+      }
     };
 
     window.subscribeToFamilyCloud = async function(code, isManualConnect = false) {
@@ -840,15 +875,43 @@
       node.on(cloudCtx.gunListener);
 
       // 태블릿·모바일·노트북이 동시에 열려 있을 때 놓치는 변경사항이 없도록 주기적 당겨오기 병합
-      cloudCtx.pollTimer = setInterval(() => {
+      cloudCtx.pollTimer = setInterval(async () => {
         if (!document.hidden && window.appState?.syncKey) {
           pullFromGunOnce(window.appState.syncKey);
+          try {
+            const remoteKv = await fetchRemoteByKeyValue(window.appState.syncKey);
+            if (remoteKv && remoteKv.children && !cloudCtx.isApplyingRemote) {
+              cloudCtx.isApplyingRemote = true;
+              const changed = mergeRemotePayloadIntoLocal(remoteKv);
+              window.saveLocalOnlyState();
+              if (changed) {
+                window.renderAll();
+                if (window.appState.activeTab === 'village') window.rebuildVillageCreatures();
+              }
+              cloudCtx.isApplyingRemote = false;
+            }
+          } catch (_) {
+            cloudCtx.isApplyingRemote = false;
+          }
         }
       }, 6000);
 
-      setTimeout(() => {
+      setTimeout(async () => {
+        try {
+          const remoteKv = await fetchRemoteByKeyValue(safeCode);
+          if (remoteKv && remoteKv.children && !cloudCtx.isApplyingRemote) {
+            cloudCtx.isApplyingRemote = true;
+            mergeRemotePayloadIntoLocal(remoteKv);
+            window.saveLocalOnlyState();
+            window.renderAll();
+            if (window.appState.activeTab === 'village') window.rebuildVillageCreatures();
+            cloudCtx.isApplyingRemote = false;
+          }
+        } catch (_) {
+          cloudCtx.isApplyingRemote = false;
+        }
         window.pushStateToCloud(isManualConnect);
-      }, 450);
+      }, 300);
     };
 
     window.openFamilySyncModal = function() {
@@ -2845,6 +2908,11 @@
     window.addEventListener('DOMContentLoaded', () => {
       switchTab(appState.activeTab || 'planner');
       renderAll();
+      if (typeof window.sanitizeSyncCode === 'function' && window.sanitizeSyncCode(appState.syncKey)) {
+        if (typeof window.updateCloudBadge === 'function') {
+          window.updateCloudBadge('☁️ 가족과의 연동 완료');
+        }
+      }
       restoreFromIndexedDBIfNeeded();
       // 탭 전환/창 포커스 복귀 또는 모바일/태블릿 화면 전환 시 다른 기기 기록 자동 병합 동기화
       window.addEventListener('focus', () => {

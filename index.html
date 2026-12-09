@@ -416,9 +416,24 @@
       return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
     }
 
-    async function getRestBucketUrl(code) {
-      const hexKey = await encodeUtf8Key(`fgp_v6_${code}`);
-      return `https://kvdb.io/A6pL9mN2xQ8vR4wT7yB1zC/${hexKey}`;
+    async function getNtfyTopicUrl(code) {
+      const hexKey = await encodeUtf8Key(`fgp2026_${code}`);
+      return `https://ntfy.sh/fgp_sync_${hexKey}`;
+    }
+
+    function encodePayloadBase64(obj) {
+      const jsonStr = JSON.stringify(obj);
+      const bytes = new TextEncoder().encode(jsonStr);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+
+    function decodePayloadBase64(b64) {
+      const bin = atob(b64.trim());
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return JSON.parse(new TextDecoder().decode(bytes));
     }
 
     // 두 기기의 기록을 절대 삭제하지 않고 안전하게 병합(Merge)하는 함수
@@ -600,50 +615,63 @@
           cloudCtx.lastPushAt = Date.now();
           await setDoc(ref, {
             syncKey: code,
-            updatedAt: Date.now(),
+            updatedAt: cloudCtx.lastPushAt,
             children: window.appState.children
           });
-
           window.saveLocalOnlyState();
           window.renderAll();
-
           const now = new Date();
           const hh = String(now.getHours()).padStart(2, '0');
           const mm = String(now.getMinutes()).padStart(2, '0');
           updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
           if (forceNotify) {
-            window.showToast(`👨‍👩‍👧‍👦 [${code}] 가족 클라우드에 안전하게 동기화되었어요!`, 'success');
+            window.showToast(`👨‍👩‍👧‍👦 [${code}] 비밀번호로 모든 기기 기록이 실시간 연동되었어요!`, 'success');
           }
         } catch (err) {
-          console.warn('클라우드 저장 오류:', err);
+          console.warn('Firebase 동기화 오류:', err);
           updateCloudBadge('🔒 로컬 3중 저장 보호 중');
         }
         return;
       }
 
       try {
-        const url = await getRestBucketUrl(code);
-        // 먼저 서버의 기존 기록을 읽어 병합한 후 저장 (덮어쓰기 유실 방지)
+        const topicUrl = await getNtfyTopicUrl(code);
+        // 먼저 서버에 저장된 최신 기록을 읽어 병합한 뒤 저장 (덮어쓰기 유실 방지)
         try {
-          const getRes = await fetch(url, { method: 'GET', cache: 'no-store' });
+          const getRes = await fetch(`${topicUrl}/json?poll=1&since=all`, { method: 'GET', cache: 'no-store' });
           if (getRes.ok) {
-            const remoteData = await getRes.json();
-            if (remoteData && remoteData.children) {
-              mergeRemotePayloadIntoLocal(remoteData);
+            const text = await getRes.text();
+            const lines = text.trim().split('\n').filter(Boolean);
+            for (let i = lines.length - 1; i >= 0; i--) {
+              try {
+                const evt = JSON.parse(lines[i]);
+                if (evt && evt.message) {
+                  const remoteData = decodePayloadBase64(evt.message);
+                  if (remoteData && remoteData.children) {
+                    mergeRemotePayloadIntoLocal(remoteData);
+                    break;
+                  }
+                }
+              } catch (_) {}
             }
           }
         } catch (_) {}
 
         const nowTs = Date.now();
         cloudCtx.lastPushAt = nowTs;
-        const putRes = await fetch(url, {
+        const encodedBody = encodePayloadBase64({
+          syncKey: code,
+          updatedAt: nowTs,
+          children: window.appState.children
+        });
+
+        const putRes = await fetch(topicUrl, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            syncKey: code,
-            updatedAt: nowTs,
-            children: window.appState.children
-          })
+          headers: {
+            'Title': 'fgp-sync',
+            'Cache': 'yes'
+          },
+          body: encodedBody
         });
 
         if (!putRes.ok) throw new Error('HTTP ' + putRes.status);
@@ -658,7 +686,7 @@
           window.showToast(`👨‍👩‍👧‍👦 [${code}] 비밀번호로 모든 기기 기록이 실시간 연동되었어요!`, 'success');
         }
       } catch (err) {
-        console.warn('REST 동기화 오류:', err);
+        console.warn('클라우드 동기화 오류:', err);
         updateCloudBadge('🔒 로컬 3중 저장 보호 중');
         if (forceNotify) {
           window.showToast('네트워크 상태를 확인해 주세요. 로컬에는 안전하게 저장되었어요.', 'warn');
@@ -669,10 +697,24 @@
     async function pullFromRestCloud(code) {
       if (!code || cloudCtx.isApplyingRemote) return;
       try {
-        const url = await getRestBucketUrl(code);
-        const res = await fetch(url, { method: 'GET', cache: 'no-store' });
+        const topicUrl = await getNtfyTopicUrl(code);
+        const res = await fetch(`${topicUrl}/json?poll=1&since=all`, { method: 'GET', cache: 'no-store' });
         if (!res.ok) return;
-        const remoteData = await res.json();
+        const text = await res.text();
+        const lines = text.trim().split('\n').filter(Boolean);
+        let remoteData = null;
+        for (let i = lines.length - 1; i >= 0; i--) {
+          try {
+            const evt = JSON.parse(lines[i]);
+            if (evt && evt.message) {
+              const parsed = decodePayloadBase64(evt.message);
+              if (parsed && parsed.children) {
+                remoteData = parsed;
+                break;
+              }
+            }
+          } catch (_) {}
+        }
         if (!remoteData || !remoteData.children) return;
         if (remoteData.updatedAt && Math.abs(remoteData.updatedAt - cloudCtx.lastPushAt) < 600) return;
 

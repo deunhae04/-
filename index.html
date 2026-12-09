@@ -130,9 +130,9 @@
         </div>
 
         <details class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2">
-          <summary class="text-xs sm:text-sm font-extrabold text-slate-700 cursor-pointer">🌐 GitHub Pages 외부 주소(deunhae04.github.io)용 Firebase 설정 (선택)</summary>
+          <summary class="text-xs sm:text-sm font-extrabold text-slate-700 cursor-pointer">🌐 고급: 개인 Firebase 서버 직접 연결 (선택 사항)</summary>
           <p class="text-xs text-slate-500 leading-relaxed mt-1">
-            GitHub Pages 주소에서 스마트폰·태블릿·PC 간 실시간 클라우드 연동을 쓰려면 무료 Firebase 웹 앱 설정(JSON 또는 firebaseConfig 객체)을 붙여넣고 저장하세요.
+            기본 내장 클라우드로도 설정 없이 바로 연동됩니다. 개인 Firebase 프로젝트를 따로 연결하고 싶을 때만 입력하세요.
           </p>
           <textarea id="external-firebase-config-input" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}' class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono"></textarea>
           <div class="flex justify-end gap-2">
@@ -409,330 +409,210 @@
     const EXT_FIREBASE_KEY = 'FAMILY_PLANNER_EXT_FIREBASE_CONFIG_v1';
 
     const cloudCtx = {
+      mode: 'none',
       db: null,
       auth: null,
       user: null,
       appId: typeof __app_id !== 'undefined' ? __app_id : 'github-pages-family-app',
       unsubscribe: null,
+      pollTimer: null,
       isApplyingRemote: false,
-      lastPushAt: 0
+      lastPushAt: 0,
+      lastRemoteUpdatedAt: 0
     };
 
-    function parseFlexibleFirebaseConfig(raw) {
-      if (!raw) return null;
-      const trimmed = String(raw).trim();
-      if (!trimmed) return null;
-      try {
-        return JSON.parse(trimmed);
-      } catch (_) {
-        // const firebaseConfig = { apiKey: "...", ... }; 형태도 자동 추출 지원
-        const extract = key => {
-          const m = trimmed.match(new RegExp(`${key}\\s*:\\s*["']([^"']+)["']`));
-          return m ? m[1] : '';
-        };
-        const apiKey = extract('apiKey');
-        const projectId = extract('projectId');
-        if (apiKey && projectId) {
-          return {
-            apiKey,
-            authDomain: extract('authDomain') || `${projectId}.firebaseapp.com`,
-            projectId,
-            storageBucket: extract('storageBucket'),
-            messagingSenderId: extract('messagingSenderId'),
-            appId: extract('appId')
-          };
-        }
-        return null;
-      }
+    function sanitizeSyncCode(raw) {
+      const cleaned = String(raw || '').trim().toLowerCase().replace(/[^a-z0-9-_]/g, '');
+      return cleaned || 'our-family-growth-master';
     }
 
     function resolveFirebaseConfig() {
       if (typeof __firebase_config !== 'undefined' && __firebase_config) {
         try {
-          return JSON.parse(__firebase_config);
+          return typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
         } catch (_) {}
       }
-      const saved = localStorage.getItem(EXT_FIREBASE_KEY);
-      return parseFlexibleFirebaseConfig(saved);
+      try {
+        const saved = localStorage.getItem(EXT_FIREBASE_KEY);
+        if (saved) return JSON.parse(saved);
+      } catch (_) {}
+      return null;
     }
 
-    function sanitizeSyncCode(raw) {
-      const cleaned = String(raw || '').trim().toLowerCase().replace(/[^a-z0-9가-힣_-]/g, '');
-      return cleaned || 'our-family-growth-master';
-    }
+    window.saveExternalFirebaseConfig = async function() {
+      const input = document.getElementById('external-firebase-config-input');
+      const raw = (input?.value || '').trim();
+      if (!raw) {
+        window.showToast('Firebase 설정 JSON을 붙여넣어 주세요.', 'warn');
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.projectId || !parsed.apiKey) {
+          window.showToast('apiKey와 projectId가 포함된 올바른 설정이 아니에요.', 'warn');
+          return;
+        }
+        localStorage.setItem(EXT_FIREBASE_KEY, JSON.stringify(parsed));
+        await initCloudSync(true);
+      } catch (e) {
+        window.showToast('JSON 형식이 올바르지 않아요. 중괄호 { ... } 전체를 붙여넣어 주세요.', 'warn');
+      }
+    };
 
     function getFamilyDocRef(code) {
-      const safeCode = sanitizeSyncCode(code);
-      return doc(cloudCtx.db, 'artifacts', cloudCtx.appId, 'public', 'data', 'familyPlanners', safeCode);
+      return doc(cloudCtx.db, 'artifacts', cloudCtx.appId, 'public', 'data', 'familySyncGroups', sanitizeSyncCode(code));
     }
 
-    // 두 기기의 기록을 절대 삭제하지 않고 안전하게 병합(Merge)하는 함수
     function safeMergeChildRecords(localChild, remoteChild) {
       if (!remoteChild) return localChild;
-      if (!localChild) return remoteChild;
+      const merged = { ...localChild };
 
-      // 1. 매일체크(dailyChecks) 병합: 최신 수정 시각(checkTimestamps) 우선 + 높은 칭찬 도장 수 보존
-      const mergedDailyChecks = { ...(localChild.dailyChecks || {}) };
-      const mergedCheckTimestamps = { ...(localChild.checkTimestamps || {}), ...(remoteChild.checkTimestamps || {}) };
+      merged.stars = Math.max(Number(localChild.stars || 0), Number(remoteChild.stars || 0));
 
-      Object.entries(remoteChild.dailyChecks || {}).forEach(([k, remoteVal]) => {
-        const localVal = mergedDailyChecks[k];
-        if (typeof remoteVal === 'boolean') {
-          const lTs = (localChild.checkTimestamps || {})[k] || 0;
-          const rTs = (remoteChild.checkTimestamps || {})[k] || 0;
-          if (rTs > lTs) {
-            mergedDailyChecks[k] = remoteVal;
-          } else if (lTs > rTs) {
-            mergedDailyChecks[k] = Boolean(localVal);
-          } else {
-            mergedDailyChecks[k] = Boolean(localVal || remoteVal);
+      const localPartnerTs = Number(localChild.partnerUpdatedAt || 0);
+      const remotePartnerTs = Number(remoteChild.partnerUpdatedAt || 0);
+      if (remotePartnerTs > localPartnerTs && remoteChild.partner) {
+        merged.partner = { ...merged.partner, ...remoteChild.partner };
+        merged.partnerUpdatedAt = remotePartnerTs;
+      }
+
+      const localTs = localChild.checkTimestamps || {};
+      const remoteTs = remoteChild.checkTimestamps || {};
+      const mergedTs = { ...localTs, ...remoteTs };
+      const mergedDaily = { ...(localChild.dailyChecks || {}) };
+
+      Object.entries(remoteChild.dailyChecks || {}).forEach(([k, val]) => {
+        if (k.startsWith('mom_')) {
+          const rTime = Number(remoteTs[k] || 0);
+          const lTime = Number(localTs[k] || 0);
+          if (rTime > lTime) {
+            mergedDaily[k] = val;
+            mergedTs[k] = rTime;
+          } else if (rTime === 0 && lTime === 0) {
+            mergedDaily[k] = Boolean(mergedDaily[k] || val);
           }
-        } else if (remoteVal && typeof remoteVal === 'object') {
-          const baseObj = (localVal && typeof localVal === 'object') ? { ...localVal } : {};
-          Object.entries(remoteVal).forEach(([subKey, subVal]) => {
-            if (subKey === 'praiseCount') {
-              baseObj.praiseCount = Math.max(baseObj.praiseCount || 0, subVal || 0);
+        } else if (val && typeof val === 'object') {
+          const curDay = { ...(mergedDaily[k] || {}) };
+          Object.entries(val).forEach(([tk, tv]) => {
+            if (tk === 'praiseCount') {
+              curDay.praiseCount = Math.max(Number(curDay.praiseCount || 0), Number(tv || 0));
             } else {
-              const tsKey = `${k}_${subKey}`;
-              const lTs = (localChild.checkTimestamps || {})[tsKey] || 0;
-              const rTs = (remoteChild.checkTimestamps || {})[tsKey] || 0;
-              if (rTs > lTs) {
-                baseObj[subKey] = Boolean(subVal);
-              } else if (lTs > rTs) {
-                baseObj[subKey] = Boolean(baseObj[subKey]);
-              } else {
-                baseObj[subKey] = Boolean(baseObj[subKey] || subVal);
+              const stampKey = `${k}_${tk}`;
+              const rTime = Number(remoteTs[stampKey] || 0);
+              const lTime = Number(localTs[stampKey] || 0);
+              if (rTime > lTime) {
+                curDay[tk] = tv;
+                mergedTs[stampKey] = rTime;
+              } else if (rTime === 0 && lTime === 0) {
+                curDay[tk] = Boolean(curDay[tk] || tv);
               }
             }
           });
-          mergedDailyChecks[k] = baseObj;
+          mergedDaily[k] = curDay;
         }
       });
+      merged.dailyChecks = mergedDaily;
+      merged.checkTimestamps = mergedTs;
 
-      // 2. 추가 독서 30분 횟수 병합: 최신 수정 시각 우선 또는 더 큰 횟수 보존
-      const mergedExtraReading = { ...(localChild.extraReadingDates || {}) };
-      Object.entries(remoteChild.extraReadingDates || {}).forEach(([dStr, rVal]) => {
-        const lNum = typeof mergedExtraReading[dStr] === 'number' ? mergedExtraReading[dStr] : (mergedExtraReading[dStr] ? 1 : 0);
+      merged.momSubjectOverrides = { ...(localChild.momSubjectOverrides || {}), ...(remoteChild.momSubjectOverrides || {}) };
+
+      const mergedExtra = { ...(localChild.extraReadingDates || {}) };
+      Object.entries(remoteChild.extraReadingDates || {}).forEach(([dKey, rVal]) => {
         const rNum = typeof rVal === 'number' ? rVal : (rVal ? 1 : 0);
-        const tsKey = `extra_${dStr}`;
-        const lTs = (localChild.checkTimestamps || {})[tsKey] || 0;
-        const rTs = (remoteChild.checkTimestamps || {})[tsKey] || 0;
-        const best = rTs > lTs ? rNum : (lTs > rTs ? lNum : Math.max(lNum, rNum));
-        if (best > 0) mergedExtraReading[dStr] = best;
-        else delete mergedExtraReading[dStr];
+        const lRaw = mergedExtra[dKey];
+        const lNum = typeof lRaw === 'number' ? lRaw : (lRaw ? 1 : 0);
+        const stampKey = `extra_${dKey}`;
+        const rTime = Number(remoteTs[stampKey] || 0);
+        const lTime = Number(localTs[stampKey] || 0);
+        if (rTime > lTime) {
+          mergedExtra[dKey] = rNum;
+          mergedTs[stampKey] = rTime;
+        } else if (rTime === 0 && lTime === 0) {
+          mergedExtra[dKey] = Math.max(lNum, rNum);
+        }
       });
+      merged.extraReadingDates = mergedExtra;
 
-      // 3. 스스로 한 일 병합: id 기준 중복 제거 후 합치기
-      const mergedSelfTasks = { ...(localChild.selfTasksByDate || {}) };
-      Object.entries(remoteChild.selfTasksByDate || {}).forEach(([dStr, rList]) => {
-        const lList = Array.isArray(mergedSelfTasks[dStr]) ? mergedSelfTasks[dStr] : [];
+      const mergedSelf = { ...(localChild.selfTasksByDate || {}) };
+      Object.entries(remoteChild.selfTasksByDate || {}).forEach(([dKey, rList]) => {
+        const lList = Array.isArray(mergedSelf[dKey]) ? mergedSelf[dKey] : [];
+        const seen = new Set(lList.map(item => item.id || item.title));
+        const combined = [...lList];
+        (Array.isArray(rList) ? rList : []).forEach(item => {
+          const sig = item.id || item.title;
+          if (!seen.has(sig)) {
+            seen.add(sig);
+            combined.push(item);
+          }
+        });
+        mergedSelf[dKey] = combined.slice(0, 7);
+      });
+      merged.selfTasksByDate = mergedSelf;
+
+      const mergeListBySig = (a = [], b = [], getSig) => {
         const map = new Map();
-        lList.forEach(item => map.set(item.id || item.title, item));
-        (Array.isArray(rList) ? rList : []).forEach(item => map.set(item.id || item.title, item));
-        mergedSelfTasks[dStr] = Array.from(map.values()).slice(0, 7);
-      });
+        a.forEach(item => map.set(getSig(item), item));
+        b.forEach(item => {
+          const sig = getSig(item);
+          if (!map.has(sig)) map.set(sig, item);
+        });
+        return Array.from(map.values());
+      };
 
-      // 4. 독서 기록 병합: id 기준 중복 제거 후 최신순 정렬
-      const readingMap = new Map();
-      (localChild.readings || []).forEach(r => readingMap.set(String(r.id), r));
-      (remoteChild.readings || []).forEach(r => readingMap.set(String(r.id), r));
-      const mergedReadings = Array.from(readingMap.values()).sort((a, b) => (b.id || 0) - (a.id || 0));
+      merged.readings = mergeListBySig(localChild.readings, remoteChild.readings, r => `${r.date}_${r.title}_${r.minutes}`);
+      merged.diaries = mergeListBySig(localChild.diaries, remoteChild.diaries, d => `${d.date}_${d.title}_${(d.content || '').slice(0, 20)}`);
 
-      // 5. 일기 기록 병합: id 기준 중복 제거 후 최신순 정렬
-      const diaryMap = new Map();
-      (localChild.diaries || []).forEach(d => diaryMap.set(String(d.id), d));
-      (remoteChild.diaries || []).forEach(d => diaryMap.set(String(d.id), d));
-      const mergedDiaries = Array.from(diaryMap.values()).sort((a, b) => (b.id || 0) - (a.id || 0));
-
-      // 6. 서재 도서 병합
       const libMap = new Map();
       (localChild.library || []).forEach(b => libMap.set(b.title, { ...b }));
       (remoteChild.library || []).forEach(b => {
-        const prev = libMap.get(b.title);
-        if (!prev) {
+        if (!libMap.has(b.title)) {
           libMap.set(b.title, { ...b });
         } else {
-          libMap.set(b.title, {
-            title: b.title,
-            readCount: Math.max(prev.readCount || 1, b.readCount || 1),
-            totalMinutes: Math.max(prev.totalMinutes || 0, b.totalMinutes || 0),
-            lastDate: (prev.lastDate || '') >= (b.lastDate || '') ? prev.lastDate : b.lastDate
-          });
+          const cur = libMap.get(b.title);
+          cur.readCount = Math.max(Number(cur.readCount || 1), Number(b.readCount || 1));
+          cur.totalMinutes = Math.max(Number(cur.totalMinutes || 0), Number(b.totalMinutes || 0));
+          if ((b.lastDate || '') > (cur.lastDate || '')) cur.lastDate = b.lastDate;
         }
       });
+      merged.library = Array.from(libMap.values());
 
-      // 7. 소환 캐릭터 도감 병합: 종족+속성+성격 키로 합치며 더 높은 레벨/소환횟수 보존
       const creatureMap = new Map();
-      const makeCreatureKey = c => `${c.speciesId}_${c.attr}_${c.trait}`;
-      (localChild.creatures || []).forEach(c => creatureMap.set(makeCreatureKey(c), { ...c }));
+      (localChild.creatures || []).forEach(c => creatureMap.set(`${c.speciesId}_${c.attr}_${c.trait}`, { ...c }));
       (remoteChild.creatures || []).forEach(c => {
-        const key = makeCreatureKey(c);
-        const prev = creatureMap.get(key);
-        if (!prev) {
+        const key = `${c.speciesId}_${c.attr}_${c.trait}`;
+        if (!creatureMap.has(key)) {
           creatureMap.set(key, { ...c });
         } else {
-          creatureMap.set(key, {
-            ...prev,
-            ...c,
-            level: Math.max(prev.level || 1, c.level || 1),
-            summonCount: Math.max(prev.summonCount || 1, c.summonCount || 1),
-            favorite: Boolean(prev.favorite || c.favorite)
-          });
+          const cur = creatureMap.get(key);
+          cur.level = Math.max(Number(cur.level || 1), Number(c.level || 1));
+          cur.summonCount = Math.max(Number(cur.summonCount || 1), Number(c.summonCount || 1));
+          cur.favorite = Boolean(cur.favorite || c.favorite);
         }
       });
+      merged.creatures = Array.from(creatureMap.values());
 
-      // 8. 보유 별(stars): 임의 증발 방지를 위해 더 큰 값과 활동 기반 최소 별 보장
-      const mergedStars = Math.max(localChild.stars || 0, remoteChild.stars || 0);
-
-      // 9. 단짝 정보: 최신 수정본 우선
-      const useRemotePartner = (remoteChild.partnerUpdatedAt || 0) >= (localChild.partnerUpdatedAt || 0);
-      const mergedPartner = useRemotePartner
-        ? { ...(localChild.partner || {}), ...(remoteChild.partner || {}) }
-        : { ...(remoteChild.partner || {}), ...(localChild.partner || {}) };
-
-      return {
-        ...localChild,
-        ...remoteChild,
-        stars: mergedStars,
-        partner: mergedPartner,
-        partnerUpdatedAt: Math.max(localChild.partnerUpdatedAt || 0, remoteChild.partnerUpdatedAt || 0),
-        dailyChecks: mergedDailyChecks,
-        checkTimestamps: mergedCheckTimestamps,
-        extraReadingDates: mergedExtraReading,
-        selfTasksByDate: mergedSelfTasks,
-        readings: mergedReadings,
-        diaries: mergedDiaries,
-        library: Array.from(libMap.values()),
-        creatures: Array.from(creatureMap.values())
-      };
+      return merged;
     }
 
-    function mergeRemotePayloadIntoLocal(remoteData) {
-      if (!remoteData || !remoteData.children) return;
+    function mergeRemotePayloadIntoLocal(remotePayload) {
+      if (!remotePayload || !remotePayload.children || !window.appState) return;
       ['changhyun', 'donghyun'].forEach(cid => {
-        window.appState.children[cid] = safeMergeChildRecords(
-          window.appState.children[cid],
-          remoteData.children[cid]
-        );
+        if (window.appState.children[cid] && remotePayload.children[cid]) {
+          window.appState.children[cid] = safeMergeChildRecords(window.appState.children[cid], remotePayload.children[cid]);
+        }
       });
     }
-
-    function updateCloudBadge(text) {
-      const badge = document.getElementById('sync-status-badge');
-      if (badge) badge.textContent = text;
-      const modalStatus = document.getElementById('sync-modal-status');
-      if (modalStatus) modalStatus.textContent = text;
-    }
-
-    window.pushStateToCloud = async function(forceNotify = false) {
-      if (!cloudCtx.db || !cloudCtx.user || cloudCtx.isApplyingRemote) return;
-      try {
-        const code = sanitizeSyncCode(window.appState.syncKey);
-        window.appState.syncKey = code;
-        const ref = getFamilyDocRef(code);
-
-        // 먼저 클라우드의 최신 데이터를 한 번 읽어 병합한 뒤 저장 (덮어쓰기 유실 원천 차단)
-        const snap = await getDoc(ref);
-        if (snap.exists()) {
-          const remote = snap.data();
-          mergeRemotePayloadIntoLocal(remote);
-        }
-
-        cloudCtx.lastPushAt = Date.now();
-        await setDoc(ref, {
-          syncKey: code,
-          updatedAt: Date.now(),
-          children: window.appState.children
-        });
-
-        window.saveLocalOnlyState();
-        window.renderAll();
-
-        const now = new Date();
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mm = String(now.getMinutes()).padStart(2, '0');
-        updateCloudBadge(`☁️ 클라우드 동기화 완료 (${hh}:${mm})`);
-        if (forceNotify) {
-          window.showToast(`☁️ [${code}] 가족 클라우드에 안전하게 동기화되었어요!`, 'success');
-        }
-      } catch (err) {
-        console.warn('클라우드 저장 오류:', err);
-        updateCloudBadge('🔒 로컬 3중 저장 보호 중');
-      }
-    };
-
-    window.subscribeToFamilyCloud = async function(code, isManualConnect = false) {
-      if (!cloudCtx.db || !cloudCtx.user) return;
-      const safeCode = sanitizeSyncCode(code);
-      window.appState.syncKey = safeCode;
-      window.saveLocalOnlyState();
-
-      if (cloudCtx.unsubscribe) {
-        cloudCtx.unsubscribe();
-        cloudCtx.unsubscribe = null;
-      }
-
-      const ref = getFamilyDocRef(safeCode);
-      updateCloudBadge(`☁️ [${safeCode}] 연결 중...`);
-
-      try {
-        // 연결 직후 즉시 클라우드 기록과 현재 기기 기록을 안전하게 병합
-        const initialSnap = await getDoc(ref);
-        if (initialSnap.exists()) {
-          cloudCtx.isApplyingRemote = true;
-          mergeRemotePayloadIntoLocal(initialSnap.data());
-          window.saveLocalOnlyState();
-          window.renderAll();
-          if (window.appState.activeTab === 'village') window.rebuildVillageCreatures();
-          cloudCtx.isApplyingRemote = false;
-        }
-        await window.pushStateToCloud(false);
-      } catch (e) {
-        cloudCtx.isApplyingRemote = false;
-        console.warn('초기 병합 중 오류:', e);
-      }
-
-      cloudCtx.unsubscribe = onSnapshot(
-        ref,
-        snap => {
-          if (!snap.exists()) return;
-          const remote = snap.data();
-          // 방금 내가 올린 직후의 자기 에코는 무시
-          if (remote.updatedAt && Math.abs(remote.updatedAt - cloudCtx.lastPushAt) < 800) return;
-
-          cloudCtx.isApplyingRemote = true;
-          try {
-            mergeRemotePayloadIntoLocal(remote);
-            window.saveLocalOnlyState();
-            window.renderAll();
-            if (window.appState.activeTab === 'village') {
-              window.rebuildVillageCreatures();
-            }
-            const now = new Date();
-            const hh = String(now.getHours()).padStart(2, '0');
-            const mm = String(now.getMinutes()).padStart(2, '0');
-            updateCloudBadge(`☁️ 실시간 동기화됨 (${hh}:${mm})`);
-          } finally {
-            cloudCtx.isApplyingRemote = false;
-          }
-        },
-        err => {
-          console.warn('실시간 구독 오류:', err);
-          updateCloudBadge('🔒 로컬 3중 저장 보호 중');
-        }
-      );
-
-      if (isManualConnect) {
-        window.showToast(`🔗 '${safeCode}' 코드로 모든 기기 기록이 안전하게 연동되었어요!`, 'success');
-      }
-    };
 
     window.openFamilySyncModal = function() {
       const modal = document.getElementById('sync-modal');
       const input = document.getElementById('family-sync-code-input');
       const extInput = document.getElementById('external-firebase-config-input');
       if (input) input.value = sanitizeSyncCode(window.appState.syncKey);
-      if (extInput) extInput.value = localStorage.getItem(EXT_FIREBASE_KEY) || '';
+      if (extInput) {
+        try {
+          extInput.value = localStorage.getItem(EXT_FIREBASE_KEY) || '';
+        } catch (_) {}
+      }
       if (modal) modal.classList.remove('hidden');
     };
 
@@ -741,31 +621,241 @@
       if (modal) modal.classList.add('hidden');
     };
 
-    window.saveExternalFirebaseConfig = async function() {
-      const extInput = document.getElementById('external-firebase-config-input');
-      const raw = extInput?.value || '';
-      const parsed = parseFlexibleFirebaseConfig(raw);
-      if (!parsed || !parsed.apiKey || !parsed.projectId) {
-        window.showToast('올바른 Firebase 설정(apiKey, projectId 포함)을 입력해 주세요.', 'warn');
-        return;
-      }
-      localStorage.setItem(EXT_FIREBASE_KEY, JSON.stringify(parsed));
-      await initCloudSync(true);
-    };
-
     window.connectWithFamilyCode = async function() {
       const input = document.getElementById('family-sync-code-input');
-      const code = sanitizeSyncCode(input?.value);
-      if (input) input.value = code;
-      await window.subscribeToFamilyCloud(code, true);
+      const nextCode = sanitizeSyncCode(input?.value);
+      if (input) input.value = nextCode;
+      await window.subscribeToFamilyCloud(nextCode, true);
       window.closeFamilySyncModal();
     };
 
+    function updateCloudBadge(text) {
+      const badge = document.getElementById('sync-status-badge');
+      if (badge) badge.textContent = text;
+      const modalStatus = document.getElementById('sync-modal-status');
+      if (modalStatus) modalStatus.textContent = text;
+    }
+
+    function getZeroConfigCloudUrl(code) {
+      const safeCode = sanitizeSyncCode(code);
+      return `https://kvdb.io/A2x9KmPq7VzR4nLw8YtB3d/fam_${encodeURIComponent(safeCode)}`;
+    }
+
+    async function fetchZeroConfigCloud(code) {
+      const res = await fetch(getZeroConfigCloudUrl(code), {
+        method: 'GET',
+        cache: 'no-store'
+      });
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const text = await res.text();
+      if (!text || !text.startsWith('{')) return null;
+      return JSON.parse(text);
+    }
+
+    async function saveZeroConfigCloud(code, payload) {
+      const res = await fetch(getZeroConfigCloudUrl(code), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    }
+
+    window.pushStateToCloud = async function(forceNotify = false) {
+      if (cloudCtx.isApplyingRemote) return;
+      const code = sanitizeSyncCode(window.appState.syncKey);
+      window.appState.syncKey = code;
+
+      if (cloudCtx.mode === 'firebase' && cloudCtx.db && cloudCtx.user) {
+        try {
+          const ref = getFamilyDocRef(code);
+          const snap = await getDoc(ref);
+          if (snap.exists()) {
+            mergeRemotePayloadIntoLocal(snap.data());
+          }
+          cloudCtx.lastPushAt = Date.now();
+          await setDoc(ref, {
+            syncKey: code,
+            updatedAt: Date.now(),
+            children: window.appState.children
+          });
+          window.saveLocalOnlyState();
+          window.renderAll();
+
+          const now = new Date();
+          const hh = String(now.getHours()).padStart(2, '0');
+          const mm = String(now.getMinutes()).padStart(2, '0');
+          updateCloudBadge(`☁️ 클라우드 동기화 완료 (${hh}:${mm})`);
+          if (forceNotify) {
+            window.showToast(`☁️ [${code}] 가족 클라우드에 안전하게 동기화되었어요!`, 'success');
+          }
+        } catch (err) {
+          console.warn('Firebase 저장 오류:', err);
+          updateCloudBadge('🔒 로컬 3중 저장 보호 중');
+        }
+        return;
+      }
+
+      if (cloudCtx.mode === 'zeroconfig') {
+        try {
+          const remote = await fetchZeroConfigCloud(code);
+          if (remote && remote.children) {
+            mergeRemotePayloadIntoLocal(remote);
+          }
+          const nowTs = Date.now();
+          cloudCtx.lastPushAt = nowTs;
+          cloudCtx.lastRemoteUpdatedAt = nowTs;
+          await saveZeroConfigCloud(code, {
+            syncKey: code,
+            updatedAt: nowTs,
+            children: window.appState.children
+          });
+          window.saveLocalOnlyState();
+          window.renderAll();
+
+          const now = new Date();
+          const hh = String(now.getHours()).padStart(2, '0');
+          const mm = String(now.getMinutes()).padStart(2, '0');
+          updateCloudBadge(`☁️ 클라우드 동기화 완료 (${hh}:${mm})`);
+          if (forceNotify) {
+            window.showToast(`☁️ [${code}] 코드로 모든 기기 기록이 동기화되었어요!`, 'success');
+          }
+        } catch (err) {
+          console.warn('클라우드 동기화 오류:', err);
+          updateCloudBadge('🔒 로컬 3중 저장 보호 중');
+          if (forceNotify) {
+            window.showToast('네트워크 상태를 확인한 뒤 다시 눌러주세요.', 'warn');
+          }
+        }
+      }
+    };
+
+    window.subscribeToFamilyCloud = async function(code, isManualConnect = false) {
+      const safeCode = sanitizeSyncCode(code);
+      window.appState.syncKey = safeCode;
+      window.saveLocalOnlyState();
+
+      if (cloudCtx.unsubscribe) {
+        cloudCtx.unsubscribe();
+        cloudCtx.unsubscribe = null;
+      }
+      if (cloudCtx.pollTimer) {
+        clearInterval(cloudCtx.pollTimer);
+        cloudCtx.pollTimer = null;
+      }
+
+      if (cloudCtx.mode === 'firebase' && cloudCtx.db && cloudCtx.user) {
+        const ref = getFamilyDocRef(safeCode);
+        updateCloudBadge(`☁️ [${safeCode}] 연결 중...`);
+
+        try {
+          const initialSnap = await getDoc(ref);
+          if (initialSnap.exists()) {
+            cloudCtx.isApplyingRemote = true;
+            mergeRemotePayloadIntoLocal(initialSnap.data());
+            window.saveLocalOnlyState();
+            window.renderAll();
+            if (window.appState.activeTab === 'village') window.rebuildVillageCreatures();
+            cloudCtx.isApplyingRemote = false;
+          }
+          await window.pushStateToCloud(false);
+        } catch (e) {
+          cloudCtx.isApplyingRemote = false;
+          console.warn('초기 병합 중 오류:', e);
+        }
+
+        cloudCtx.unsubscribe = onSnapshot(
+          ref,
+          snap => {
+            if (!snap.exists()) return;
+            const remote = snap.data();
+            if (remote.updatedAt && Math.abs(remote.updatedAt - cloudCtx.lastPushAt) < 800) return;
+
+            cloudCtx.isApplyingRemote = true;
+            try {
+              mergeRemotePayloadIntoLocal(remote);
+              window.saveLocalOnlyState();
+              window.renderAll();
+              if (window.appState.activeTab === 'village') {
+                window.rebuildVillageCreatures();
+              }
+              const now = new Date();
+              const hh = String(now.getHours()).padStart(2, '0');
+              const mm = String(now.getMinutes()).padStart(2, '0');
+              updateCloudBadge(`☁️ 실시간 동기화됨 (${hh}:${mm})`);
+            } finally {
+              cloudCtx.isApplyingRemote = false;
+            }
+          },
+          err => {
+            console.warn('실시간 구독 오류:', err);
+            updateCloudBadge('🔒 로컬 3중 저장 보호 중');
+          }
+        );
+
+        if (isManualConnect) {
+          window.showToast(`🔗 '${safeCode}' 코드로 모든 기기 기록이 안전하게 연동되었어요!`, 'success');
+        }
+        return;
+      }
+
+      // GitHub Pages 외부 주소용 무설정 자동 클라우드 연동
+      cloudCtx.mode = 'zeroconfig';
+      updateCloudBadge(`☁️ [${safeCode}] 연동 중...`);
+      try {
+        const remote = await fetchZeroConfigCloud(safeCode);
+        if (remote && remote.children) {
+          cloudCtx.isApplyingRemote = true;
+          mergeRemotePayloadIntoLocal(remote);
+          cloudCtx.lastRemoteUpdatedAt = remote.updatedAt || 0;
+          window.saveLocalOnlyState();
+          window.renderAll();
+          if (window.appState.activeTab === 'village') window.rebuildVillageCreatures();
+          cloudCtx.isApplyingRemote = false;
+        }
+        await window.pushStateToCloud(false);
+      } catch (e) {
+        cloudCtx.isApplyingRemote = false;
+        console.warn('외부 클라우드 초기 연결 오류:', e);
+      }
+
+      cloudCtx.pollTimer = setInterval(async () => {
+        if (cloudCtx.isApplyingRemote) return;
+        try {
+          const remote = await fetchZeroConfigCloud(safeCode);
+          if (!remote || !remote.children) return;
+          if (remote.updatedAt && remote.updatedAt <= cloudCtx.lastRemoteUpdatedAt) return;
+          cloudCtx.isApplyingRemote = true;
+          cloudCtx.lastRemoteUpdatedAt = remote.updatedAt || Date.now();
+          mergeRemotePayloadIntoLocal(remote);
+          window.saveLocalOnlyState();
+          window.renderAll();
+          if (window.appState.activeTab === 'village') {
+            window.rebuildVillageCreatures();
+          }
+          const now = new Date();
+          const hh = String(now.getHours()).padStart(2, '0');
+          const mm = String(now.getMinutes()).padStart(2, '0');
+          updateCloudBadge(`☁️ 실시간 동기화됨 (${hh}:${mm})`);
+        } catch (_) {
+        } finally {
+          cloudCtx.isApplyingRemote = false;
+        }
+      }, 4500);
+
+      if (isManualConnect) {
+        window.showToast(`🔗 '${safeCode}' 코드로 모든 기기 기록이 즉시 연동되었어요!`, 'success');
+      }
+    };
+// ... existing code ... -->
     async function initCloudSync(isManualSetup = false) {
       try {
         const firebaseConfig = resolveFirebaseConfig();
         if (!firebaseConfig || !firebaseConfig.projectId) {
-          updateCloudBadge('🔒 3중 로컬 안전 저장 중');
+          cloudCtx.mode = 'zeroconfig';
+          const initialCode = sanitizeSyncCode(window.appState.syncKey);
+          await window.subscribeToFamilyCloud(initialCode, false);
           return;
         }
         if (!getApps().length) {
@@ -774,6 +864,7 @@
         const app = getApps()[0];
         cloudCtx.db = getFirestore(app);
         cloudCtx.auth = getAuth(app);
+        cloudCtx.mode = 'firebase';
 
         if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
           const cred = await signInWithCustomToken(cloudCtx.auth, __initial_auth_token);
@@ -786,14 +877,13 @@
         const initialCode = sanitizeSyncCode(window.appState.syncKey);
         await window.subscribeToFamilyCloud(initialCode, false);
         if (isManualSetup) {
-          window.showToast('☁️ GitHub Pages 외부 클라우드 연동이 활성화되었어요!', 'success');
+          window.showToast('☁️ 개인 Firebase 클라우드 연동이 활성화되었어요!', 'success');
         }
       } catch (e) {
-        console.warn('클라우드 초기화 생략(로컬 모드 유지):', e);
-        updateCloudBadge('🔒 3중 로컬 안전 저장 중');
-        if (isManualSetup) {
-          window.showToast('Firebase 연결 정보를 다시 확인해 주세요.', 'warn');
-        }
+        console.warn('Firebase 초기화 실패, 기본 클라우드로 전환:', e);
+        cloudCtx.mode = 'zeroconfig';
+        const initialCode = sanitizeSyncCode(window.appState.syncKey);
+        await window.subscribeToFamilyCloud(initialCode, false);
       }
     }
 

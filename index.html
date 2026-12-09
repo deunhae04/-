@@ -6,7 +6,6 @@
   <title>우리 가족 학습 성장 플래너</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/gun/gun.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet" />
@@ -48,24 +47,21 @@
 <body class="min-h-screen bg-gradient-to-br from-indigo-50 via-sky-50 to-amber-50 text-slate-800 antialiased">
   <div class="max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
     <!-- 상단 헤더 -->
-    <header class="bg-white/95 backdrop-blur rounded-2xl shadow-sm border border-indigo-100 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 class="font-display text-2xl sm:text-3xl font-bold text-indigo-950 tracking-tight">
+    <header class="bg-white/95 backdrop-blur rounded-2xl shadow-sm border border-indigo-100 p-4 sm:p-5 flex flex-nowrap items-center justify-between gap-2 overflow-x-auto">
+      <div class="shrink-0">
+        <h1 class="font-display text-lg sm:text-2xl lg:text-3xl font-bold text-indigo-950 tracking-tight whitespace-nowrap">
           🌟 우리 가족 학습 성장 플래너
         </h1>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <span id="sync-status-badge" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-          ☁️ 가족과의 연동 준비 중...
-        </span>
-        <button type="button" onclick="openFamilySyncModal()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">
+      <div class="flex flex-nowrap items-center gap-1.5 sm:gap-2 shrink-0">
+        <button type="button" onclick="openFamilySyncModal()" class="px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition whitespace-nowrap">
           👨‍👩‍👧‍👦 가족과의 연동
         </button>
-        <button type="button" onclick="exportBackupFile()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">
+        <button type="button" onclick="exportBackupFile()" class="px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition whitespace-nowrap">
           💾 백업 저장
         </button>
-        <button type="button" onclick="document.getElementById('backup-file-input').click()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">
+        <button type="button" onclick="document.getElementById('backup-file-input').click()" class="px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition whitespace-nowrap">
           📂 백업 복원
         </button>
         <input type="file" id="backup-file-input" accept=".json,application/json" onchange="importBackupFile(event)" class="hidden" />
@@ -118,15 +114,15 @@
         </div>
 
         <div class="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4 space-y-2">
-          <p class="text-xs sm:text-sm font-extrabold text-indigo-900">📌 현재 연결된 우리 가족 연동 코드 (비밀번호)</p>
+          <p class="text-xs sm:text-sm font-extrabold text-indigo-900">📌 우리 가족 비밀 연동 코드 (직접 설정)</p>
           <div class="flex items-center gap-2">
-            <input id="family-sync-code-input" type="text" placeholder="예: changhyun-donghyun-family" class="flex-1 px-3.5 py-2.5 rounded-xl border border-indigo-300 bg-white font-extrabold text-slate-800" />
+            <input id="family-sync-code-input" type="text" placeholder="원하는 가족 비밀번호를 입력하세요 (예: 1234, 우리집비번)" class="flex-1 px-3.5 py-2.5 rounded-xl border border-indigo-300 bg-white font-extrabold text-slate-800" />
             <button type="button" onclick="connectWithFamilyCode()" class="px-4 py-2.5 rounded-xl text-sm font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition shrink-0">
               연동하기
             </button>
           </div>
           <p class="text-xs font-bold text-slate-600 leading-relaxed">
-            ✅ <strong>기존 기록 절대 보호:</strong> 다른 기기에서 연동을 눌러도 기록이 지워지지 않고, 두 기기의 기록이 안전하게 합쳐집니다.
+            ✅ <strong>비밀번호 직접 설정:</strong> 처음 사용하실 때 원하는 비밀번호를 직접 입력해 연동하신 뒤, 다른 기기에서도 <strong>똑같은 비밀번호</strong>를 입력하시면 기록이 지워지지 않고 안전하게 합쳐집니다.
           </p>
         </div>
 
@@ -399,22 +395,30 @@
       db: null,
       auth: null,
       user: null,
-      gun: null,
-      gunNode: null,
       appId: typeof __app_id !== 'undefined' ? __app_id : 'default-app-id',
       unsubscribe: null,
+      pollTimer: null,
       isApplyingRemote: false,
       lastPushAt: 0
     };
 
     function sanitizeSyncCode(raw) {
-      const cleaned = String(raw || '').trim().toLowerCase().replace(/[^a-z0-9가-힣_-]/g, '');
-      return cleaned || 'our-family-growth-master';
+      return String(raw || '').trim().toLowerCase().replace(/[^a-z0-9가-힣_-]/g, '');
     }
 
     function getFamilyDocRef(code) {
       const safeCode = sanitizeSyncCode(code);
       return doc(cloudCtx.db, 'artifacts', cloudCtx.appId, 'public', 'data', 'familyPlanners', safeCode);
+    }
+
+    async function encodeUtf8Key(raw) {
+      const bytes = new TextEncoder().encode(raw);
+      return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function getRestBucketUrl(code) {
+      const hexKey = await encodeUtf8Key(`fgp_v6_${code}`);
+      return `https://kvdb.io/A6pL9mN2xQ8vR4wT7yB1zC/${hexKey}`;
     }
 
     // 두 기기의 기록을 절대 삭제하지 않고 안전하게 병합(Merge)하는 함수
@@ -569,31 +573,21 @@
     }
 
     function updateCloudBadge(text) {
-      const badge = document.getElementById('sync-status-badge');
-      if (badge) badge.textContent = text;
       const modalStatus = document.getElementById('sync-modal-status');
       if (modalStatus) modalStatus.textContent = text;
-    }
-
-    // 외부 주소(github.io 등)에서도 별도 설정 없이 비밀번호만으로 실시간 동기화되는 Gun.js 릴레이
-    function ensureGunInstance() {
-      if (cloudCtx.gun) return cloudCtx.gun;
-      if (typeof window.Gun === 'function') {
-        cloudCtx.gun = window.Gun({
-          peers: [
-            'https://gun-manhattan.herokuapp.com/gun',
-            'https://relay.peer.ooo/gun',
-            'https://gun-us.herokuapp.com/gun'
-          ],
-          localStorage: false
-        });
-      }
-      return cloudCtx.gun;
     }
 
     window.pushStateToCloud = async function(forceNotify = false) {
       if (cloudCtx.isApplyingRemote) return;
       const code = sanitizeSyncCode(window.appState.syncKey);
+      if (!code) {
+        updateCloudBadge('가족 비밀번호를 입력해 주세요');
+        if (forceNotify) {
+          window.openFamilySyncModal();
+          window.showToast('먼저 원하시는 가족 비밀번호를 입력해 주세요!', 'warn');
+        }
+        return;
+      }
       window.appState.syncKey = code;
 
       if (cloudCtx.mode === 'firebase' && cloudCtx.db && cloudCtx.user) {
@@ -627,47 +621,98 @@
         return;
       }
 
-      const gun = ensureGunInstance();
-      if (gun) {
+      try {
+        const url = await getRestBucketUrl(code);
+        // 먼저 서버의 기존 기록을 읽어 병합한 후 저장 (덮어쓰기 유실 방지)
         try {
-          const nowTs = Date.now();
-          cloudCtx.lastPushAt = nowTs;
-          const node = cloudCtx.gunNode || gun.get('family_growth_planner_original_v6').get(code);
-          cloudCtx.gunNode = node;
-          node.put({
+          const getRes = await fetch(url, { method: 'GET', cache: 'no-store' });
+          if (getRes.ok) {
+            const remoteData = await getRes.json();
+            if (remoteData && remoteData.children) {
+              mergeRemotePayloadIntoLocal(remoteData);
+            }
+          }
+        } catch (_) {}
+
+        const nowTs = Date.now();
+        cloudCtx.lastPushAt = nowTs;
+        const putRes = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
             syncKey: code,
             updatedAt: nowTs,
-            payloadJson: JSON.stringify(window.appState.children)
-          });
+            children: window.appState.children
+          })
+        });
 
-          window.saveLocalOnlyState();
-          const now = new Date();
-          const hh = String(now.getHours()).padStart(2, '0');
-          const mm = String(now.getMinutes()).padStart(2, '0');
-          updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
-          if (forceNotify) {
-            window.showToast(`👨‍👩‍👧‍👦 [${code}] 비밀번호로 모든 기기 기록이 실시간 연동되었어요!`, 'success');
-          }
-        } catch (err) {
-          console.warn('P2P 동기화 오류:', err);
-          updateCloudBadge('🔒 로컬 3중 저장 보호 중');
+        if (!putRes.ok) throw new Error('HTTP ' + putRes.status);
+
+        window.saveLocalOnlyState();
+        window.renderAll();
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
+        if (forceNotify) {
+          window.showToast(`👨‍👩‍👧‍👦 [${code}] 비밀번호로 모든 기기 기록이 실시간 연동되었어요!`, 'success');
+        }
+      } catch (err) {
+        console.warn('REST 동기화 오류:', err);
+        updateCloudBadge('🔒 로컬 3중 저장 보호 중');
+        if (forceNotify) {
+          window.showToast('네트워크 상태를 확인해 주세요. 로컬에는 안전하게 저장되었어요.', 'warn');
         }
       }
     };
 
+    async function pullFromRestCloud(code) {
+      if (!code || cloudCtx.isApplyingRemote) return;
+      try {
+        const url = await getRestBucketUrl(code);
+        const res = await fetch(url, { method: 'GET', cache: 'no-store' });
+        if (!res.ok) return;
+        const remoteData = await res.json();
+        if (!remoteData || !remoteData.children) return;
+        if (remoteData.updatedAt && Math.abs(remoteData.updatedAt - cloudCtx.lastPushAt) < 600) return;
+
+        cloudCtx.isApplyingRemote = true;
+        mergeRemotePayloadIntoLocal(remoteData);
+        window.saveLocalOnlyState();
+        window.renderAll();
+        if (window.appState.activeTab === 'village') {
+          window.rebuildVillageCreatures();
+        }
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
+      } catch (_) {
+      } finally {
+        cloudCtx.isApplyingRemote = false;
+      }
+    }
+
     window.subscribeToFamilyCloud = async function(code, isManualConnect = false) {
       const safeCode = sanitizeSyncCode(code);
-      window.appState.syncKey = safeCode;
-      window.saveLocalOnlyState();
-
       if (cloudCtx.unsubscribe) {
         cloudCtx.unsubscribe();
         cloudCtx.unsubscribe = null;
       }
-      if (cloudCtx.gunNode && typeof cloudCtx.gunNode.off === 'function') {
-        cloudCtx.gunNode.off();
-        cloudCtx.gunNode = null;
+      if (cloudCtx.pollTimer) {
+        clearInterval(cloudCtx.pollTimer);
+        cloudCtx.pollTimer = null;
       }
+
+      if (!safeCode) {
+        window.appState.syncKey = '';
+        window.saveLocalOnlyState();
+        updateCloudBadge('가족 비밀번호를 입력해 주세요');
+        return;
+      }
+
+      window.appState.syncKey = safeCode;
+      window.saveLocalOnlyState();
 
       if (cloudCtx.mode === 'firebase' && cloudCtx.db && cloudCtx.user) {
         const ref = getFamilyDocRef(safeCode);
@@ -725,47 +770,13 @@
       }
 
       cloudCtx.mode = 'zeroconfig';
-      const gun = ensureGunInstance();
-      if (!gun) {
-        updateCloudBadge('🔒 로컬 3중 저장 보호 중');
-        return;
-      }
-
       updateCloudBadge(`☁️ [${safeCode}] 연동 중...`);
-      const node = gun.get('family_growth_planner_original_v6').get(safeCode);
-      cloudCtx.gunNode = node;
+      await pullFromRestCloud(safeCode);
+      await window.pushStateToCloud(isManualConnect);
 
-      node.on(data => {
-        if (!data || !data.payloadJson) return;
-        const rUpdated = Number(data.updatedAt || 0);
-        if (rUpdated && Math.abs(rUpdated - cloudCtx.lastPushAt) < 600) return;
-        try {
-          const parsedChildren = JSON.parse(data.payloadJson);
-          if (!parsedChildren) return;
-          cloudCtx.isApplyingRemote = true;
-          mergeRemotePayloadIntoLocal({ children: parsedChildren });
-          window.saveLocalOnlyState();
-          window.renderAll();
-          if (window.appState.activeTab === 'village') {
-            window.rebuildVillageCreatures();
-          }
-          const now = new Date();
-          const hh = String(now.getHours()).padStart(2, '0');
-          const mm = String(now.getMinutes()).padStart(2, '0');
-          updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
-        } catch (_) {
-        } finally {
-          cloudCtx.isApplyingRemote = false;
-        }
-      });
-
-      setTimeout(() => {
-        window.pushStateToCloud(false);
-      }, 600);
-
-      if (isManualConnect) {
-        window.showToast(`👨‍👩‍👧‍👦 '${safeCode}' 비밀번호로 모든 기기가 실시간 연동되었어요!`, 'success');
-      }
+      cloudCtx.pollTimer = setInterval(() => {
+        pullFromRestCloud(safeCode);
+      }, 6000);
     };
 
     window.openFamilySyncModal = function() {
@@ -783,6 +794,11 @@
     window.connectWithFamilyCode = async function() {
       const input = document.getElementById('family-sync-code-input');
       const code = sanitizeSyncCode(input?.value);
+      if (!code) {
+        window.showToast('사용하실 가족 비밀번호를 먼저 입력해 주세요!', 'warn');
+        if (input) input.focus();
+        return;
+      }
       if (input) input.value = code;
       await window.subscribeToFamilyCloud(code, true);
       window.closeFamilySyncModal();
@@ -811,7 +827,7 @@
         const initialCode = sanitizeSyncCode(window.appState.syncKey);
         await window.subscribeToFamilyCloud(initialCode, false);
       } catch (e) {
-        console.warn('Firebase 초기화 생략, 무설정 P2P 연동으로 전환:', e);
+        console.warn('Firebase 초기화 생략, 무설정 클라우드 연동으로 전환:', e);
         cloudCtx.mode = 'zeroconfig';
         const initialCode = sanitizeSyncCode(window.appState.syncKey);
         await window.subscribeToFamilyCloud(initialCode, false);
@@ -853,7 +869,7 @@
         villageZone: 'all',
         selectedWeather: '☀️ 맑음',
         selectedMood: '😄 신나요',
-        syncKey: 'our-family-growth-master',
+        syncKey: '',
         children: {
           changhyun: createInitialChildState('changhyun'),
           donghyun: createInitialChildState('donghyun')

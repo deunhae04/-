@@ -6,6 +6,7 @@
   <title>우리 가족 학습 성장 플래너</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gun/gun.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet" />
@@ -105,19 +106,19 @@
     <!-- 알림 메시지 박스 -->
     <div id="toast-box" class="hidden rounded-2xl px-4 py-3 text-sm sm:text-base font-bold border shadow-sm"></div>
 
-    <!-- 가족 기기 연동 코드 모달 -->
+    <!-- 가족과의 연동 모달 -->
     <div id="sync-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
       <div class="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-xl border border-indigo-100 space-y-4">
         <div class="flex items-center justify-between gap-2">
           <div>
             <h3 class="font-display text-xl sm:text-2xl font-extrabold text-slate-900">👨‍👩‍👧‍👦 가족과의 연동</h3>
-            <p class="text-xs sm:text-sm font-bold text-slate-500 mt-0.5">스마트폰·태블릿·PC 어디서든 같은 가족 코드로 모든 기록이 안전하게 합쳐집니다.</p>
+            <p class="text-xs sm:text-sm font-bold text-slate-500 mt-0.5">스마트폰·태블릿·PC 어디서든 같은 가족 코드(비밀번호)로 모든 기록이 안전하게 합쳐집니다.</p>
           </div>
           <button type="button" onclick="closeFamilySyncModal()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold transition">✕</button>
         </div>
 
         <div class="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4 space-y-2">
-          <p class="text-xs sm:text-sm font-extrabold text-indigo-900">📌 현재 연결된 우리 가족 연동 코드</p>
+          <p class="text-xs sm:text-sm font-extrabold text-indigo-900">📌 현재 연결된 우리 가족 연동 코드 (비밀번호)</p>
           <div class="flex items-center gap-2">
             <input id="family-sync-code-input" type="text" placeholder="예: changhyun-donghyun-family" class="flex-1 px-3.5 py-2.5 rounded-xl border border-indigo-300 bg-white font-extrabold text-slate-800" />
             <button type="button" onclick="connectWithFamilyCode()" class="px-4 py-2.5 rounded-xl text-sm font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition shrink-0">
@@ -128,19 +129,6 @@
             ✅ <strong>기존 기록 절대 보호:</strong> 다른 기기에서 연동을 눌러도 기록이 지워지지 않고, 두 기기의 기록이 안전하게 합쳐집니다.
           </p>
         </div>
-
-        <details class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2">
-          <summary class="text-xs sm:text-sm font-extrabold text-slate-700 cursor-pointer">🌐 고급: 개인 Firebase 서버 직접 연결 (선택 사항)</summary>
-          <p class="text-xs text-slate-500 leading-relaxed mt-1">
-            기본 내장 클라우드로도 설정 없이 바로 연동됩니다. 개인 Firebase 프로젝트를 따로 연결하고 싶을 때만 입력하세요.
-          </p>
-          <textarea id="external-firebase-config-input" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}' class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono"></textarea>
-          <div class="flex justify-end gap-2">
-            <button type="button" onclick="saveExternalFirebaseConfig()" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-slate-800 hover:bg-slate-900 text-white transition">
-              설정 저장 및 연결
-            </button>
-          </div>
-        </details>
 
         <div class="flex items-center justify-between gap-2 pt-1">
           <span id="sync-modal-status" class="text-xs sm:text-sm font-bold text-emerald-700">가족과의 연동 활성화됨</span>
@@ -402,232 +390,183 @@
   </div>
 
   <script type="module">
-    import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-    const EXT_FIREBASE_KEY = 'FAMILY_PLANNER_EXT_FIREBASE_CONFIG_v1';
-
     const cloudCtx = {
-      mode: 'none',
+      mode: 'zeroconfig',
       db: null,
       auth: null,
       user: null,
-      appId: typeof __app_id !== 'undefined' ? __app_id : 'github-pages-family-app',
+      gun: null,
+      gunNode: null,
+      appId: typeof __app_id !== 'undefined' ? __app_id : 'default-app-id',
       unsubscribe: null,
-      pollTimer: null,
       isApplyingRemote: false,
-      lastPushAt: 0,
-      lastRemoteUpdatedAt: 0
+      lastPushAt: 0
     };
 
     function sanitizeSyncCode(raw) {
-      const cleaned = String(raw || '').trim().toLowerCase().replace(/[^a-z0-9-_]/g, '');
+      const cleaned = String(raw || '').trim().toLowerCase().replace(/[^a-z0-9가-힣_-]/g, '');
       return cleaned || 'our-family-growth-master';
     }
 
-    function resolveFirebaseConfig() {
-      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-        try {
-          return typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
-        } catch (_) {}
-      }
-      try {
-        const saved = localStorage.getItem(EXT_FIREBASE_KEY);
-        if (saved) return JSON.parse(saved);
-      } catch (_) {}
-      return null;
-    }
-
-    window.saveExternalFirebaseConfig = async function() {
-      const input = document.getElementById('external-firebase-config-input');
-      const raw = (input?.value || '').trim();
-      if (!raw) {
-        window.showToast('Firebase 설정 JSON을 붙여넣어 주세요.', 'warn');
-        return;
-      }
-      try {
-        const parsed = JSON.parse(raw);
-        if (!parsed || !parsed.projectId || !parsed.apiKey) {
-          window.showToast('apiKey와 projectId가 포함된 올바른 설정이 아니에요.', 'warn');
-          return;
-        }
-        localStorage.setItem(EXT_FIREBASE_KEY, JSON.stringify(parsed));
-        await initCloudSync(true);
-      } catch (e) {
-        window.showToast('JSON 형식이 올바르지 않아요. 중괄호 { ... } 전체를 붙여넣어 주세요.', 'warn');
-      }
-    };
-
     function getFamilyDocRef(code) {
-      return doc(cloudCtx.db, 'artifacts', cloudCtx.appId, 'public', 'data', 'familySyncGroups', sanitizeSyncCode(code));
+      const safeCode = sanitizeSyncCode(code);
+      return doc(cloudCtx.db, 'artifacts', cloudCtx.appId, 'public', 'data', 'familyPlanners', safeCode);
     }
 
+    // 두 기기의 기록을 절대 삭제하지 않고 안전하게 병합(Merge)하는 함수
     function safeMergeChildRecords(localChild, remoteChild) {
       if (!remoteChild) return localChild;
-      const merged = { ...localChild };
+      if (!localChild) return remoteChild;
 
-      merged.stars = Math.max(Number(localChild.stars || 0), Number(remoteChild.stars || 0));
+      // 1. 매일체크(dailyChecks) 병합: 최신 수정 시각(checkTimestamps) 우선 + 높은 칭찬 도장 수 보존
+      const mergedDailyChecks = { ...(localChild.dailyChecks || {}) };
+      const mergedCheckTimestamps = { ...(localChild.checkTimestamps || {}), ...(remoteChild.checkTimestamps || {}) };
 
-      const localPartnerTs = Number(localChild.partnerUpdatedAt || 0);
-      const remotePartnerTs = Number(remoteChild.partnerUpdatedAt || 0);
-      if (remotePartnerTs > localPartnerTs && remoteChild.partner) {
-        merged.partner = { ...merged.partner, ...remoteChild.partner };
-        merged.partnerUpdatedAt = remotePartnerTs;
-      }
-
-      const localTs = localChild.checkTimestamps || {};
-      const remoteTs = remoteChild.checkTimestamps || {};
-      const mergedTs = { ...localTs, ...remoteTs };
-      const mergedDaily = { ...(localChild.dailyChecks || {}) };
-
-      Object.entries(remoteChild.dailyChecks || {}).forEach(([k, val]) => {
-        if (k.startsWith('mom_')) {
-          const rTime = Number(remoteTs[k] || 0);
-          const lTime = Number(localTs[k] || 0);
-          if (rTime > lTime) {
-            mergedDaily[k] = val;
-            mergedTs[k] = rTime;
-          } else if (rTime === 0 && lTime === 0) {
-            mergedDaily[k] = Boolean(mergedDaily[k] || val);
+      Object.entries(remoteChild.dailyChecks || {}).forEach(([k, remoteVal]) => {
+        const localVal = mergedDailyChecks[k];
+        if (typeof remoteVal === 'boolean') {
+          const lTs = (localChild.checkTimestamps || {})[k] || 0;
+          const rTs = (remoteChild.checkTimestamps || {})[k] || 0;
+          if (rTs > lTs) {
+            mergedDailyChecks[k] = remoteVal;
+          } else if (lTs > rTs) {
+            mergedDailyChecks[k] = Boolean(localVal);
+          } else {
+            mergedDailyChecks[k] = Boolean(localVal || remoteVal);
           }
-        } else if (val && typeof val === 'object') {
-          const curDay = { ...(mergedDaily[k] || {}) };
-          Object.entries(val).forEach(([tk, tv]) => {
-            if (tk === 'praiseCount') {
-              curDay.praiseCount = Math.max(Number(curDay.praiseCount || 0), Number(tv || 0));
+        } else if (remoteVal && typeof remoteVal === 'object') {
+          const baseObj = (localVal && typeof localVal === 'object') ? { ...localVal } : {};
+          Object.entries(remoteVal).forEach(([subKey, subVal]) => {
+            if (subKey === 'praiseCount') {
+              baseObj.praiseCount = Math.max(baseObj.praiseCount || 0, subVal || 0);
             } else {
-              const stampKey = `${k}_${tk}`;
-              const rTime = Number(remoteTs[stampKey] || 0);
-              const lTime = Number(localTs[stampKey] || 0);
-              if (rTime > lTime) {
-                curDay[tk] = tv;
-                mergedTs[stampKey] = rTime;
-              } else if (rTime === 0 && lTime === 0) {
-                curDay[tk] = Boolean(curDay[tk] || tv);
+              const tsKey = `${k}_${subKey}`;
+              const lTs = (localChild.checkTimestamps || {})[tsKey] || 0;
+              const rTs = (remoteChild.checkTimestamps || {})[tsKey] || 0;
+              if (rTs > lTs) {
+                baseObj[subKey] = Boolean(subVal);
+              } else if (lTs > rTs) {
+                baseObj[subKey] = Boolean(baseObj[subKey]);
+              } else {
+                baseObj[subKey] = Boolean(baseObj[subKey] || subVal);
               }
             }
           });
-          mergedDaily[k] = curDay;
+          mergedDailyChecks[k] = baseObj;
         }
       });
-      merged.dailyChecks = mergedDaily;
-      merged.checkTimestamps = mergedTs;
 
-      merged.momSubjectOverrides = { ...(localChild.momSubjectOverrides || {}), ...(remoteChild.momSubjectOverrides || {}) };
-
-      const mergedExtra = { ...(localChild.extraReadingDates || {}) };
-      Object.entries(remoteChild.extraReadingDates || {}).forEach(([dKey, rVal]) => {
+      // 2. 추가 독서 30분 횟수 병합: 최신 수정 시각 우선 또는 더 큰 횟수 보존
+      const mergedExtraReading = { ...(localChild.extraReadingDates || {}) };
+      Object.entries(remoteChild.extraReadingDates || {}).forEach(([dStr, rVal]) => {
+        const lNum = typeof mergedExtraReading[dStr] === 'number' ? mergedExtraReading[dStr] : (mergedExtraReading[dStr] ? 1 : 0);
         const rNum = typeof rVal === 'number' ? rVal : (rVal ? 1 : 0);
-        const lRaw = mergedExtra[dKey];
-        const lNum = typeof lRaw === 'number' ? lRaw : (lRaw ? 1 : 0);
-        const stampKey = `extra_${dKey}`;
-        const rTime = Number(remoteTs[stampKey] || 0);
-        const lTime = Number(localTs[stampKey] || 0);
-        if (rTime > lTime) {
-          mergedExtra[dKey] = rNum;
-          mergedTs[stampKey] = rTime;
-        } else if (rTime === 0 && lTime === 0) {
-          mergedExtra[dKey] = Math.max(lNum, rNum);
-        }
+        const tsKey = `extra_${dStr}`;
+        const lTs = (localChild.checkTimestamps || {})[tsKey] || 0;
+        const rTs = (remoteChild.checkTimestamps || {})[tsKey] || 0;
+        const best = rTs > lTs ? rNum : (lTs > rTs ? lNum : Math.max(lNum, rNum));
+        if (best > 0) mergedExtraReading[dStr] = best;
+        else delete mergedExtraReading[dStr];
       });
-      merged.extraReadingDates = mergedExtra;
 
-      const mergedSelf = { ...(localChild.selfTasksByDate || {}) };
-      Object.entries(remoteChild.selfTasksByDate || {}).forEach(([dKey, rList]) => {
-        const lList = Array.isArray(mergedSelf[dKey]) ? mergedSelf[dKey] : [];
-        const seen = new Set(lList.map(item => item.id || item.title));
-        const combined = [...lList];
-        (Array.isArray(rList) ? rList : []).forEach(item => {
-          const sig = item.id || item.title;
-          if (!seen.has(sig)) {
-            seen.add(sig);
-            combined.push(item);
-          }
-        });
-        mergedSelf[dKey] = combined.slice(0, 7);
-      });
-      merged.selfTasksByDate = mergedSelf;
-
-      const mergeListBySig = (a = [], b = [], getSig) => {
+      // 3. 스스로 한 일 병합: id 기준 중복 제거 후 합치기
+      const mergedSelfTasks = { ...(localChild.selfTasksByDate || {}) };
+      Object.entries(remoteChild.selfTasksByDate || {}).forEach(([dStr, rList]) => {
+        const lList = Array.isArray(mergedSelfTasks[dStr]) ? mergedSelfTasks[dStr] : [];
         const map = new Map();
-        a.forEach(item => map.set(getSig(item), item));
-        b.forEach(item => {
-          const sig = getSig(item);
-          if (!map.has(sig)) map.set(sig, item);
-        });
-        return Array.from(map.values());
-      };
+        lList.forEach(item => map.set(item.id || item.title, item));
+        (Array.isArray(rList) ? rList : []).forEach(item => map.set(item.id || item.title, item));
+        mergedSelfTasks[dStr] = Array.from(map.values()).slice(0, 7);
+      });
 
-      merged.readings = mergeListBySig(localChild.readings, remoteChild.readings, r => `${r.date}_${r.title}_${r.minutes}`);
-      merged.diaries = mergeListBySig(localChild.diaries, remoteChild.diaries, d => `${d.date}_${d.title}_${(d.content || '').slice(0, 20)}`);
+      // 4. 독서 기록 병합: id 기준 중복 제거 후 최신순 정렬
+      const readingMap = new Map();
+      (localChild.readings || []).forEach(r => readingMap.set(String(r.id), r));
+      (remoteChild.readings || []).forEach(r => readingMap.set(String(r.id), r));
+      const mergedReadings = Array.from(readingMap.values()).sort((a, b) => (b.id || 0) - (a.id || 0));
 
+      // 5. 일기 기록 병합: id 기준 중복 제거 후 최신순 정렬
+      const diaryMap = new Map();
+      (localChild.diaries || []).forEach(d => diaryMap.set(String(d.id), d));
+      (remoteChild.diaries || []).forEach(d => diaryMap.set(String(d.id), d));
+      const mergedDiaries = Array.from(diaryMap.values()).sort((a, b) => (b.id || 0) - (a.id || 0));
+
+      // 6. 서재 도서 병합
       const libMap = new Map();
       (localChild.library || []).forEach(b => libMap.set(b.title, { ...b }));
       (remoteChild.library || []).forEach(b => {
-        if (!libMap.has(b.title)) {
+        const prev = libMap.get(b.title);
+        if (!prev) {
           libMap.set(b.title, { ...b });
         } else {
-          const cur = libMap.get(b.title);
-          cur.readCount = Math.max(Number(cur.readCount || 1), Number(b.readCount || 1));
-          cur.totalMinutes = Math.max(Number(cur.totalMinutes || 0), Number(b.totalMinutes || 0));
-          if ((b.lastDate || '') > (cur.lastDate || '')) cur.lastDate = b.lastDate;
+          libMap.set(b.title, {
+            title: b.title,
+            readCount: Math.max(prev.readCount || 1, b.readCount || 1),
+            totalMinutes: Math.max(prev.totalMinutes || 0, b.totalMinutes || 0),
+            lastDate: (prev.lastDate || '') >= (b.lastDate || '') ? prev.lastDate : b.lastDate
+          });
         }
       });
-      merged.library = Array.from(libMap.values());
 
+      // 7. 소환 캐릭터 도감 병합: 종족+속성+성격 키로 합치며 더 높은 레벨/소환횟수 보존
       const creatureMap = new Map();
-      (localChild.creatures || []).forEach(c => creatureMap.set(`${c.speciesId}_${c.attr}_${c.trait}`, { ...c }));
+      const makeCreatureKey = c => `${c.speciesId}_${c.attr}_${c.trait}`;
+      (localChild.creatures || []).forEach(c => creatureMap.set(makeCreatureKey(c), { ...c }));
       (remoteChild.creatures || []).forEach(c => {
-        const key = `${c.speciesId}_${c.attr}_${c.trait}`;
-        if (!creatureMap.has(key)) {
+        const key = makeCreatureKey(c);
+        const prev = creatureMap.get(key);
+        if (!prev) {
           creatureMap.set(key, { ...c });
         } else {
-          const cur = creatureMap.get(key);
-          cur.level = Math.max(Number(cur.level || 1), Number(c.level || 1));
-          cur.summonCount = Math.max(Number(cur.summonCount || 1), Number(c.summonCount || 1));
-          cur.favorite = Boolean(cur.favorite || c.favorite);
+          creatureMap.set(key, {
+            ...prev,
+            ...c,
+            level: Math.max(prev.level || 1, c.level || 1),
+            summonCount: Math.max(prev.summonCount || 1, c.summonCount || 1),
+            favorite: Boolean(prev.favorite || c.favorite)
+          });
         }
       });
-      merged.creatures = Array.from(creatureMap.values());
 
-      return merged;
+      // 8. 보유 별(stars): 임의 증발 방지를 위해 더 큰 값 보장
+      const mergedStars = Math.max(localChild.stars || 0, remoteChild.stars || 0);
+
+      // 9. 단짝 정보: 최신 수정본 우선
+      const useRemotePartner = (remoteChild.partnerUpdatedAt || 0) >= (localChild.partnerUpdatedAt || 0);
+      const mergedPartner = useRemotePartner
+        ? { ...(localChild.partner || {}), ...(remoteChild.partner || {}) }
+        : { ...(remoteChild.partner || {}), ...(localChild.partner || {}) };
+
+      return {
+        ...localChild,
+        ...remoteChild,
+        stars: mergedStars,
+        partner: mergedPartner,
+        partnerUpdatedAt: Math.max(localChild.partnerUpdatedAt || 0, remoteChild.partnerUpdatedAt || 0),
+        dailyChecks: mergedDailyChecks,
+        checkTimestamps: mergedCheckTimestamps,
+        extraReadingDates: mergedExtraReading,
+        selfTasksByDate: mergedSelfTasks,
+        readings: mergedReadings,
+        diaries: mergedDiaries,
+        library: Array.from(libMap.values()),
+        creatures: Array.from(creatureMap.values())
+      };
     }
 
-    function mergeRemotePayloadIntoLocal(remotePayload) {
-      if (!remotePayload || !remotePayload.children || !window.appState) return;
+    function mergeRemotePayloadIntoLocal(remoteData) {
+      if (!remoteData || !remoteData.children) return;
       ['changhyun', 'donghyun'].forEach(cid => {
-        if (window.appState.children[cid] && remotePayload.children[cid]) {
-          window.appState.children[cid] = safeMergeChildRecords(window.appState.children[cid], remotePayload.children[cid]);
-        }
+        window.appState.children[cid] = safeMergeChildRecords(
+          window.appState.children[cid],
+          remoteData.children[cid]
+        );
       });
     }
-
-    window.openFamilySyncModal = function() {
-      const modal = document.getElementById('sync-modal');
-      const input = document.getElementById('family-sync-code-input');
-      const extInput = document.getElementById('external-firebase-config-input');
-      if (input) input.value = sanitizeSyncCode(window.appState.syncKey);
-      if (extInput) {
-        try {
-          extInput.value = localStorage.getItem(EXT_FIREBASE_KEY) || '';
-        } catch (_) {}
-      }
-      if (modal) modal.classList.remove('hidden');
-    };
-
-    window.closeFamilySyncModal = function() {
-      const modal = document.getElementById('sync-modal');
-      if (modal) modal.classList.add('hidden');
-    };
-
-    window.connectWithFamilyCode = async function() {
-      const input = document.getElementById('family-sync-code-input');
-      const nextCode = sanitizeSyncCode(input?.value);
-      if (input) input.value = nextCode;
-      await window.subscribeToFamilyCloud(nextCode, true);
-      window.closeFamilySyncModal();
-    };
 
     function updateCloudBadge(text) {
       const badge = document.getElementById('sync-status-badge');
@@ -636,123 +575,20 @@
       if (modalStatus) modalStatus.textContent = text;
     }
 
-    const CLOUD_MAP_KEY = 'FAMILY_PLANNER_BLOB_ID_MAP_v1';
-    function getStoredBlobId(code) {
-      try {
-        const map = JSON.parse(localStorage.getItem(CLOUD_MAP_KEY) || '{}');
-        return map[sanitizeSyncCode(code)] || '';
-      } catch (_) {
-        return '';
-      }
-    }
-    function setStoredBlobId(code, blobId) {
-      try {
-        const map = JSON.parse(localStorage.getItem(CLOUD_MAP_KEY) || '{}');
-        map[sanitizeSyncCode(code)] = blobId;
-        localStorage.setItem(CLOUD_MAP_KEY, JSON.stringify(map));
-      } catch (_) {}
-    }
-
-    // 가족 코드 -> CORS 100% 허용 클라우드(Firebase RTDB 공용 경로 + jsonblob)로 안정적 읽기/쓰기
-    function getPublicRelayUrl(code) {
-      const safeCode = sanitizeSyncCode(code);
-      return `https://family-planner-sync-default-rtdb.firebaseio.com/families/${encodeURIComponent(safeCode)}.json`;
-    }
-
-    async function fetchWithTimeout(url, options = {}, timeoutMs = 5500) {
-      const controller = new AbortController();
-      const id = setTimeout(() => controller.abort(), timeoutMs);
-      try {
-        return await fetch(url, { ...options, signal: controller.signal });
-      } finally {
-        clearTimeout(id);
-      }
-    }
-
-    async function fetchZeroConfigCloud(code) {
-      const safeCode = sanitizeSyncCode(code);
-      let latestData = null;
-
-      // 1순위: Firebase Realtime Database REST API (CORS 완전 허용, 전 세계 안정적 응답)
-      try {
-        const res = await fetchWithTimeout(getPublicRelayUrl(safeCode), {
-          method: 'GET',
-          cache: 'no-store'
+    // 외부 주소(github.io 등)에서도 별도 설정 없이 비밀번호만으로 실시간 동기화되는 Gun.js 릴레이
+    function ensureGunInstance() {
+      if (cloudCtx.gun) return cloudCtx.gun;
+      if (typeof window.Gun === 'function') {
+        cloudCtx.gun = window.Gun({
+          peers: [
+            'https://gun-manhattan.herokuapp.com/gun',
+            'https://relay.peer.ooo/gun',
+            'https://gun-us.herokuapp.com/gun'
+          ],
+          localStorage: false
         });
-        if (res.ok) {
-          const parsed = await res.json();
-          if (parsed && parsed.children) {
-            latestData = parsed;
-          }
-        }
-      } catch (_) {}
-
-      // 2순위: jsonblob 백업 경로
-      const existingBlob = getStoredBlobId(safeCode);
-      if (existingBlob) {
-        try {
-          const res2 = await fetchWithTimeout(`https://jsonblob.com/api/jsonBlob/${existingBlob}`, {
-            method: 'GET',
-            headers: { 'Accept': 'application/json' },
-            cache: 'no-store'
-          });
-          if (res2.ok) {
-            const parsed2 = await res2.json();
-            if (parsed2 && parsed2.children && (!latestData || (parsed2.updatedAt || 0) > (latestData.updatedAt || 0))) {
-              latestData = parsed2;
-            }
-          }
-        } catch (_) {}
       }
-
-      return latestData;
-    }
-
-    async function saveZeroConfigCloud(code, payload) {
-      const safeCode = sanitizeSyncCode(code);
-      const bodyStr = JSON.stringify(payload);
-      let successCount = 0;
-
-      // 1순위: Firebase Realtime Database REST API (PUT으로 가족 코드 고정 문서에 저장)
-      try {
-        const res = await fetchWithTimeout(getPublicRelayUrl(safeCode), {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: bodyStr
-        });
-        if (res.ok) {
-          successCount++;
-        }
-      } catch (_) {}
-
-      // 2순위: jsonblob 백업 저장
-      try {
-        const existingBlob = getStoredBlobId(safeCode);
-        if (existingBlob) {
-          const res2 = await fetchWithTimeout(`https://jsonblob.com/api/jsonBlob/${existingBlob}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-            body: bodyStr
-          });
-          if (res2.ok) successCount++;
-        } else {
-          const resCreate = await fetchWithTimeout('https://jsonblob.com/api/jsonBlob', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-            body: bodyStr
-          });
-          if (resCreate.ok) {
-            const loc = resCreate.headers.get('Location') || resCreate.headers.get('location') || '';
-            const blobId = loc.split('/').pop();
-            if (blobId) setStoredBlobId(safeCode, blobId);
-            successCount++;
-          }
-        }
-      } catch (_) {}
-
-      if (successCount === 0) {
-        throw new Error('클라우드 연결 시간 초과');
-      }
+      return cloudCtx.gun;
     }
 
     window.pushStateToCloud = async function(forceNotify = false) {
@@ -773,6 +609,7 @@
             updatedAt: Date.now(),
             children: window.appState.children
           });
+
           window.saveLocalOnlyState();
           window.renderAll();
 
@@ -784,42 +621,36 @@
             window.showToast(`👨‍👩‍👧‍👦 [${code}] 가족 클라우드에 안전하게 동기화되었어요!`, 'success');
           }
         } catch (err) {
-          console.warn('Firebase 저장 오류:', err);
+          console.warn('클라우드 저장 오류:', err);
           updateCloudBadge('🔒 로컬 3중 저장 보호 중');
         }
         return;
       }
 
-      if (cloudCtx.mode === 'zeroconfig') {
+      const gun = ensureGunInstance();
+      if (gun) {
         try {
-          const remote = await fetchZeroConfigCloud(code);
-          if (remote && remote.children) {
-            mergeRemotePayloadIntoLocal(remote);
-          }
           const nowTs = Date.now();
           cloudCtx.lastPushAt = nowTs;
-          cloudCtx.lastRemoteUpdatedAt = nowTs;
-          await saveZeroConfigCloud(code, {
+          const node = cloudCtx.gunNode || gun.get('family_growth_planner_original_v6').get(code);
+          cloudCtx.gunNode = node;
+          node.put({
             syncKey: code,
             updatedAt: nowTs,
-            children: window.appState.children
+            payloadJson: JSON.stringify(window.appState.children)
           });
-          window.saveLocalOnlyState();
-          window.renderAll();
 
+          window.saveLocalOnlyState();
           const now = new Date();
           const hh = String(now.getHours()).padStart(2, '0');
           const mm = String(now.getMinutes()).padStart(2, '0');
           updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
           if (forceNotify) {
-            window.showToast(`👨‍👩‍👧‍👦 [${code}] 코드로 모든 기기 기록이 동기화되었어요!`, 'success');
+            window.showToast(`👨‍👩‍👧‍👦 [${code}] 비밀번호로 모든 기기 기록이 실시간 연동되었어요!`, 'success');
           }
         } catch (err) {
-          console.warn('클라우드 동기화 오류:', err);
-          updateCloudBadge('⚠️ 오프라인 (로컬 3중 저장 중)');
-          if (forceNotify) {
-            window.showToast('인터넷 연결을 확인한 뒤 다시 눌러주세요.', 'warn');
-          }
+          console.warn('P2P 동기화 오류:', err);
+          updateCloudBadge('🔒 로컬 3중 저장 보호 중');
         }
       }
     };
@@ -833,9 +664,9 @@
         cloudCtx.unsubscribe();
         cloudCtx.unsubscribe = null;
       }
-      if (cloudCtx.pollTimer) {
-        clearInterval(cloudCtx.pollTimer);
-        cloudCtx.pollTimer = null;
+      if (cloudCtx.gunNode && typeof cloudCtx.gunNode.off === 'function') {
+        cloudCtx.gunNode.off();
+        cloudCtx.gunNode = null;
       }
 
       if (cloudCtx.mode === 'firebase' && cloudCtx.db && cloudCtx.user) {
@@ -876,7 +707,7 @@
               const now = new Date();
               const hh = String(now.getHours()).padStart(2, '0');
               const mm = String(now.getMinutes()).padStart(2, '0');
-              updateCloudBadge(`☁️ 실시간 동기화됨 (${hh}:${mm})`);
+              updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
             } finally {
               cloudCtx.isApplyingRemote = false;
             }
@@ -888,40 +719,31 @@
         );
 
         if (isManualConnect) {
-          window.showToast(`🔗 '${safeCode}' 코드로 모든 기기 기록이 안전하게 연동되었어요!`, 'success');
+          window.showToast(`👨‍👩‍👧‍👦 '${safeCode}' 비밀번호로 모든 기기 기록이 안전하게 연동되었어요!`, 'success');
         }
         return;
       }
 
-      // GitHub Pages 외부 주소용 무설정 자동 클라우드 연동
       cloudCtx.mode = 'zeroconfig';
-      updateCloudBadge(`☁️ [${safeCode}] 연동 중...`);
-      try {
-        const remote = await fetchZeroConfigCloud(safeCode);
-        if (remote && remote.children) {
-          cloudCtx.isApplyingRemote = true;
-          mergeRemotePayloadIntoLocal(remote);
-          cloudCtx.lastRemoteUpdatedAt = remote.updatedAt || 0;
-          window.saveLocalOnlyState();
-          window.renderAll();
-          if (window.appState.activeTab === 'village') window.rebuildVillageCreatures();
-          cloudCtx.isApplyingRemote = false;
-        }
-        await window.pushStateToCloud(false);
-      } catch (e) {
-        cloudCtx.isApplyingRemote = false;
-        console.warn('외부 클라우드 초기 연결 오류:', e);
+      const gun = ensureGunInstance();
+      if (!gun) {
+        updateCloudBadge('🔒 로컬 3중 저장 보호 중');
+        return;
       }
 
-      cloudCtx.pollTimer = setInterval(async () => {
-        if (cloudCtx.isApplyingRemote) return;
+      updateCloudBadge(`☁️ [${safeCode}] 연동 중...`);
+      const node = gun.get('family_growth_planner_original_v6').get(safeCode);
+      cloudCtx.gunNode = node;
+
+      node.on(data => {
+        if (!data || !data.payloadJson) return;
+        const rUpdated = Number(data.updatedAt || 0);
+        if (rUpdated && Math.abs(rUpdated - cloudCtx.lastPushAt) < 600) return;
         try {
-          const remote = await fetchZeroConfigCloud(safeCode);
-          if (!remote || !remote.children) return;
-          if (remote.updatedAt && remote.updatedAt <= cloudCtx.lastRemoteUpdatedAt) return;
+          const parsedChildren = JSON.parse(data.payloadJson);
+          if (!parsedChildren) return;
           cloudCtx.isApplyingRemote = true;
-          cloudCtx.lastRemoteUpdatedAt = remote.updatedAt || Date.now();
-          mergeRemotePayloadIntoLocal(remote);
+          mergeRemotePayloadIntoLocal({ children: parsedChildren });
           window.saveLocalOnlyState();
           window.renderAll();
           if (window.appState.activeTab === 'village') {
@@ -930,57 +752,71 @@
           const now = new Date();
           const hh = String(now.getHours()).padStart(2, '0');
           const mm = String(now.getMinutes()).padStart(2, '0');
-          updateCloudBadge(`☁️ 실시간 동기화됨 (${hh}:${mm})`);
+          updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
         } catch (_) {
         } finally {
           cloudCtx.isApplyingRemote = false;
         }
-      }, 4500);
+      });
+
+      setTimeout(() => {
+        window.pushStateToCloud(false);
+      }, 600);
 
       if (isManualConnect) {
-        window.showToast(`🔗 '${safeCode}' 코드로 모든 기기 기록이 즉시 연동되었어요!`, 'success');
+        window.showToast(`👨‍👩‍👧‍👦 '${safeCode}' 비밀번호로 모든 기기가 실시간 연동되었어요!`, 'success');
       }
     };
-// ... existing code ... -->
-    async function initCloudSync(isManualSetup = false) {
-      try {
-        const firebaseConfig = resolveFirebaseConfig();
-        if (!firebaseConfig || !firebaseConfig.projectId) {
-          cloudCtx.mode = 'zeroconfig';
-          const initialCode = sanitizeSyncCode(window.appState.syncKey);
-          await window.subscribeToFamilyCloud(initialCode, false);
-          return;
-        }
-        if (!getApps().length) {
-          initializeApp(firebaseConfig);
-        }
-        const app = getApps()[0];
-        cloudCtx.db = getFirestore(app);
-        cloudCtx.auth = getAuth(app);
-        cloudCtx.mode = 'firebase';
 
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          const cred = await signInWithCustomToken(cloudCtx.auth, __initial_auth_token);
-          cloudCtx.user = cred.user;
+    window.openFamilySyncModal = function() {
+      const modal = document.getElementById('sync-modal');
+      const input = document.getElementById('family-sync-code-input');
+      if (input) input.value = sanitizeSyncCode(window.appState.syncKey);
+      if (modal) modal.classList.remove('hidden');
+    };
+
+    window.closeFamilySyncModal = function() {
+      const modal = document.getElementById('sync-modal');
+      if (modal) modal.classList.add('hidden');
+    };
+
+    window.connectWithFamilyCode = async function() {
+      const input = document.getElementById('family-sync-code-input');
+      const code = sanitizeSyncCode(input?.value);
+      if (input) input.value = code;
+      await window.subscribeToFamilyCloud(code, true);
+      window.closeFamilySyncModal();
+    };
+
+    (async function initCloudSync() {
+      try {
+        if (typeof __firebase_config !== 'undefined') {
+          const firebaseConfig = JSON.parse(__firebase_config);
+          const app = initializeApp(firebaseConfig);
+          cloudCtx.db = getFirestore(app);
+          cloudCtx.auth = getAuth(app);
+
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            const cred = await signInWithCustomToken(cloudCtx.auth, __initial_auth_token);
+            cloudCtx.user = cred.user;
+          } else {
+            const cred = await signInAnonymously(cloudCtx.auth);
+            cloudCtx.user = cred.user;
+          }
+          cloudCtx.mode = 'firebase';
         } else {
-          const cred = await signInAnonymously(cloudCtx.auth);
-          cloudCtx.user = cred.user;
+          cloudCtx.mode = 'zeroconfig';
         }
 
         const initialCode = sanitizeSyncCode(window.appState.syncKey);
         await window.subscribeToFamilyCloud(initialCode, false);
-        if (isManualSetup) {
-          window.showToast('☁️ 개인 Firebase 클라우드 연동이 활성화되었어요!', 'success');
-        }
       } catch (e) {
-        console.warn('Firebase 초기화 실패, 기본 클라우드로 전환:', e);
+        console.warn('Firebase 초기화 생략, 무설정 P2P 연동으로 전환:', e);
         cloudCtx.mode = 'zeroconfig';
         const initialCode = sanitizeSyncCode(window.appState.syncKey);
         await window.subscribeToFamilyCloud(initialCode, false);
       }
-    }
-
-    initCloudSync(false);
+    })();
   </script>
 
   <script>
@@ -1066,7 +902,7 @@
     function openTripleLockDB() {
       return new Promise((resolve, reject) => {
         if (!window.indexedDB) return reject(new Error('IndexedDB not supported'));
-        const req = indexedDB.open(IDB_DB_NAME, 1);
+        const req = indexedDB.open(IDB_DB_NAME, 2);
         req.onupgradeneeded = e => {
           const db = e.target.result;
           if (!db.objectStoreNames.contains(IDB_STORE_NAME)) {
@@ -1081,6 +917,7 @@
     async function saveToIndexedDB(serialized) {
       try {
         const db = await openTripleLockDB();
+        if (!db.objectStoreNames.contains(IDB_STORE_NAME)) return;
         await new Promise((resolve, reject) => {
           const tx = db.transaction(IDB_STORE_NAME, 'readwrite');
           tx.objectStore(IDB_STORE_NAME).put(serialized, STORAGE_KEY);
@@ -1097,6 +934,7 @@
         const hasLocal = !!localStorage.getItem(STORAGE_KEY);
         if (hasLocal) return;
         const db = await openTripleLockDB();
+        if (!db.objectStoreNames.contains(IDB_STORE_NAME)) return;
         const raw = await new Promise((resolve, reject) => {
           const tx = db.transaction(IDB_STORE_NAME, 'readonly');
           const req = tx.objectStore(IDB_STORE_NAME).get(STORAGE_KEY);
@@ -1787,7 +1625,6 @@
       const g = threeCtx.sceneryGroup;
 
       if (zone === 'forest') {
-        // 🌿 초록 숲: 울창한 침엽수 나무, 버섯, 바위, 꽃밭
         const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 });
         const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.6 });
         const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.6 });
@@ -1825,7 +1662,6 @@
           g.add(mush);
         }
       } else if (zone === 'beach') {
-        // 🏖️ 산호 해변: 푸른 바다 물결, 야자수, 알록달록 산호초, 불가사리
         const waterRing = new THREE.Mesh(
           new THREE.RingGeometry(6.3, 12.5, 40),
           new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.25, side: THREE.DoubleSide })
@@ -1869,7 +1705,6 @@
           g.add(coral);
         }
       } else if (zone === 'space') {
-        // 🌌 별빛 우주: 반짝이는 별무리, 토성 고리 행성, 우주 크리스탈 & 발사대
         const starGeo = new THREE.BufferGeometry();
         const starPositions = [];
         for (let i = 0; i < 180; i++) {
@@ -1889,7 +1724,6 @@
         );
         g.add(starField);
 
-        // 토성 행성
         const planetGroup = new THREE.Group();
         const planet = new THREE.Mesh(
           new THREE.SphereGeometry(1.1, 20, 20),
@@ -1905,7 +1739,6 @@
         planetGroup.position.set(-6.5, 5.4, -7.2);
         g.add(planetGroup);
 
-        // 외곽 우주 크리스탈
         const crystalColors = [0x38bdf8, 0xc084fc, 0x34d399];
         for (let i = 0; i < 8; i++) {
           const ang = (i / 8) * Math.PI * 2;
@@ -1923,7 +1756,6 @@
           g.add(crystal);
         }
       } else if (zone === 'candy') {
-        // 🍬 캔디 성: 핑크 캔디 성탑, 롤리팝 막대사탕, 마카롱 기둥
         const castleMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.4 });
         const creamMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
         const roofMat = new THREE.MeshStandardMaterial({ color: 0xa855f7, roughness: 0.35 });
@@ -1966,7 +1798,6 @@
           g.add(lolli);
         }
       } else {
-        // 🌈 전체 마을: 4개 테마가 어우러진 중앙 광장 (나무 + 야자수 + 우주 크리스탈 + 롤리팝)
         const props = [
           { type: 'tree', ang: 0.4 },
           { type: 'tree', ang: 1.1 },
@@ -2284,7 +2115,6 @@
       renderAll();
     }
 
-    // 종족별 3D 입체 모델 생성 (36종 전 종족 각각의 고유 체형·실루엣·특징 파츠 구현)
     function buildCreature3DMesh(creature) {
       const sp = SPECIES_LIST.find(s => s.id === creature.speciesId) || SPECIES_LIST[0];
       const root = new THREE.Group();
@@ -3143,7 +2973,6 @@
       const zone = appState.villageZone || 'all';
       const allInZone = (child.creatures || []).filter(c => zone === 'all' || c.zone === zone);
 
-      // 대표 친구(favorite) 우선 배치 + 나머지는 무대 정원(24마리) 내에서 교대 출연
       const favorites = allInZone.filter(c => c.favorite);
       const others = allInZone.filter(c => !c.favorite);
       let stageList = [...favorites];

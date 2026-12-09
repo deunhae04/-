@@ -129,6 +129,19 @@
           </p>
         </div>
 
+        <details class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2">
+          <summary class="text-xs sm:text-sm font-extrabold text-slate-700 cursor-pointer">🌐 GitHub Pages 외부 주소(deunhae04.github.io)용 Firebase 설정 (선택)</summary>
+          <p class="text-xs text-slate-500 leading-relaxed mt-1">
+            GitHub Pages 주소에서 스마트폰·태블릿·PC 간 실시간 클라우드 연동을 쓰려면 무료 Firebase 웹 앱 설정(JSON 또는 firebaseConfig 객체)을 붙여넣고 저장하세요.
+          </p>
+          <textarea id="external-firebase-config-input" rows="4" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}' class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono"></textarea>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="saveExternalFirebaseConfig()" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-slate-800 hover:bg-slate-900 text-white transition">
+              설정 저장 및 연결
+            </button>
+          </div>
+        </details>
+
         <div class="flex items-center justify-between gap-2 pt-1">
           <span id="sync-modal-status" class="text-xs sm:text-sm font-bold text-emerald-700">클라우드 동기화 활성화됨</span>
           <button type="button" onclick="triggerHeaderSync()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white transition">
@@ -389,19 +402,59 @@
   </div>
 
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const EXT_FIREBASE_KEY = 'FAMILY_PLANNER_EXT_FIREBASE_CONFIG_v1';
 
     const cloudCtx = {
       db: null,
       auth: null,
       user: null,
-      appId: typeof __app_id !== 'undefined' ? __app_id : 'default-app-id',
+      appId: typeof __app_id !== 'undefined' ? __app_id : 'github-pages-family-app',
       unsubscribe: null,
       isApplyingRemote: false,
       lastPushAt: 0
     };
+
+    function parseFlexibleFirebaseConfig(raw) {
+      if (!raw) return null;
+      const trimmed = String(raw).trim();
+      if (!trimmed) return null;
+      try {
+        return JSON.parse(trimmed);
+      } catch (_) {
+        // const firebaseConfig = { apiKey: "...", ... }; 형태도 자동 추출 지원
+        const extract = key => {
+          const m = trimmed.match(new RegExp(`${key}\\s*:\\s*["']([^"']+)["']`));
+          return m ? m[1] : '';
+        };
+        const apiKey = extract('apiKey');
+        const projectId = extract('projectId');
+        if (apiKey && projectId) {
+          return {
+            apiKey,
+            authDomain: extract('authDomain') || `${projectId}.firebaseapp.com`,
+            projectId,
+            storageBucket: extract('storageBucket'),
+            messagingSenderId: extract('messagingSenderId'),
+            appId: extract('appId')
+          };
+        }
+        return null;
+      }
+    }
+
+    function resolveFirebaseConfig() {
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        try {
+          return JSON.parse(__firebase_config);
+        } catch (_) {}
+      }
+      const saved = localStorage.getItem(EXT_FIREBASE_KEY);
+      return parseFlexibleFirebaseConfig(saved);
+    }
 
     function sanitizeSyncCode(raw) {
       const cleaned = String(raw || '').trim().toLowerCase().replace(/[^a-z0-9가-힣_-]/g, '');
@@ -677,13 +730,27 @@
     window.openFamilySyncModal = function() {
       const modal = document.getElementById('sync-modal');
       const input = document.getElementById('family-sync-code-input');
+      const extInput = document.getElementById('external-firebase-config-input');
       if (input) input.value = sanitizeSyncCode(window.appState.syncKey);
+      if (extInput) extInput.value = localStorage.getItem(EXT_FIREBASE_KEY) || '';
       if (modal) modal.classList.remove('hidden');
     };
 
     window.closeFamilySyncModal = function() {
       const modal = document.getElementById('sync-modal');
       if (modal) modal.classList.add('hidden');
+    };
+
+    window.saveExternalFirebaseConfig = async function() {
+      const extInput = document.getElementById('external-firebase-config-input');
+      const raw = extInput?.value || '';
+      const parsed = parseFlexibleFirebaseConfig(raw);
+      if (!parsed || !parsed.apiKey || !parsed.projectId) {
+        window.showToast('올바른 Firebase 설정(apiKey, projectId 포함)을 입력해 주세요.', 'warn');
+        return;
+      }
+      localStorage.setItem(EXT_FIREBASE_KEY, JSON.stringify(parsed));
+      await initCloudSync(true);
     };
 
     window.connectWithFamilyCode = async function() {
@@ -694,14 +761,17 @@
       window.closeFamilySyncModal();
     };
 
-    (async function initCloudSync() {
+    async function initCloudSync(isManualSetup = false) {
       try {
-        if (typeof __firebase_config === 'undefined') {
+        const firebaseConfig = resolveFirebaseConfig();
+        if (!firebaseConfig || !firebaseConfig.projectId) {
           updateCloudBadge('🔒 3중 로컬 안전 저장 중');
           return;
         }
-        const firebaseConfig = JSON.parse(__firebase_config);
-        const app = initializeApp(firebaseConfig);
+        if (!getApps().length) {
+          initializeApp(firebaseConfig);
+        }
+        const app = getApps()[0];
         cloudCtx.db = getFirestore(app);
         cloudCtx.auth = getAuth(app);
 
@@ -715,11 +785,19 @@
 
         const initialCode = sanitizeSyncCode(window.appState.syncKey);
         await window.subscribeToFamilyCloud(initialCode, false);
+        if (isManualSetup) {
+          window.showToast('☁️ GitHub Pages 외부 클라우드 연동이 활성화되었어요!', 'success');
+        }
       } catch (e) {
         console.warn('클라우드 초기화 생략(로컬 모드 유지):', e);
         updateCloudBadge('🔒 3중 로컬 안전 저장 중');
+        if (isManualSetup) {
+          window.showToast('Firebase 연결 정보를 다시 확인해 주세요.', 'warn');
+        }
       }
-    })();
+    }
+
+    initCloudSync(false);
   </script>
 
   <script>

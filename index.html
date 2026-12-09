@@ -395,7 +395,8 @@
       'https://gun-manhattan.herokuapp.com/gun',
       'https://relay.peer.ooo/gun',
       'https://peer.wallie.io/gun',
-      'https://gundb-multiserver.herokuapp.com/gun'
+      'https://gundb-multiserver.herokuapp.com/gun',
+      'https://gun-us.herokuapp.com/gun'
     ];
 
     const cloudCtx = {
@@ -408,6 +409,7 @@
       gunInstance: null,
       gunNode: null,
       gunListener: null,
+      pollTimer: null,
       isApplyingRemote: false,
       lastPushAt: 0
     };
@@ -571,6 +573,12 @@
         ? { ...(localChild.partner || {}), ...(remoteChild.partner || {}) }
         : { ...(remoteChild.partner || {}), ...(localChild.partner || {}) };
 
+      // 10. 엄마과제 오버라이드 병합
+      const mergedMomOverrides = {
+        ...(localChild.momSubjectOverrides || {}),
+        ...(remoteChild.momSubjectOverrides || {})
+      };
+
       return {
         ...localChild,
         ...remoteChild,
@@ -579,6 +587,7 @@
         partnerUpdatedAt: Math.max(localChild.partnerUpdatedAt || 0, remoteChild.partnerUpdatedAt || 0),
         dailyChecks: mergedDailyChecks,
         checkTimestamps: mergedCheckTimestamps,
+        momSubjectOverrides: mergedMomOverrides,
         extraReadingDates: mergedExtraReading,
         selfTasksByDate: mergedSelfTasks,
         readings: mergedReadings,
@@ -589,13 +598,21 @@
     }
 
     function mergeRemotePayloadIntoLocal(remoteData) {
-      if (!remoteData || !remoteData.children) return;
+      if (!remoteData || !remoteData.children) return false;
+      let changed = false;
       ['changhyun', 'donghyun'].forEach(cid => {
-        window.appState.children[cid] = safeMergeChildRecords(
+        const beforeStr = JSON.stringify(window.appState.children[cid]);
+        const merged = safeMergeChildRecords(
           window.appState.children[cid],
           remoteData.children[cid]
         );
+        const afterStr = JSON.stringify(merged);
+        if (beforeStr !== afterStr) {
+          changed = true;
+        }
+        window.appState.children[cid] = merged;
       });
+      return changed;
     }
 
     function updateCloudBadge(text) {
@@ -608,15 +625,15 @@
       try {
         const remoteData = typeof record.payload === 'string' ? JSON.parse(record.payload) : record.payload;
         if (!remoteData || !remoteData.children) return;
-        const updatedAt = Number(record.updatedAt || remoteData.updatedAt || 0);
-        if (updatedAt && Math.abs(updatedAt - cloudCtx.lastPushAt) < 600) return;
 
         cloudCtx.isApplyingRemote = true;
-        mergeRemotePayloadIntoLocal(remoteData);
+        const hasNewData = mergeRemotePayloadIntoLocal(remoteData);
         window.saveLocalOnlyState();
-        window.renderAll();
-        if (window.appState.activeTab === 'village') {
-          window.rebuildVillageCreatures();
+        if (hasNewData) {
+          window.renderAll();
+          if (window.appState.activeTab === 'village') {
+            window.rebuildVillageCreatures();
+          }
         }
         const now = new Date();
         const hh = String(now.getHours()).padStart(2, '0');
@@ -626,6 +643,15 @@
       } finally {
         cloudCtx.isApplyingRemote = false;
       }
+    }
+
+    async function pullFromGunOnce(code) {
+      const gun = ensureGunInstance();
+      if (!gun || !code) return;
+      const roomKey = await getGunRoomKey(code);
+      gun.get(roomKey).once(data => {
+        applyGunRecord(data);
+      });
     }
 
     window.pushStateToCloud = async function(forceNotify = false) {
@@ -678,28 +704,42 @@
       }
 
       const roomKey = await getGunRoomKey(code);
-      const nowTs = Date.now();
-      cloudCtx.lastPushAt = nowTs;
-      const payloadStr = JSON.stringify({
-        syncKey: code,
-        updatedAt: nowTs,
-        children: window.appState.children
-      });
+      // 전송 전 클라우드 최신 기록을 한 번 당겨와 먼저 합친 뒤 내보냄
+      gun.get(roomKey).once(latest => {
+        if (latest && latest.payload && !cloudCtx.isApplyingRemote) {
+          try {
+            const parsedLatest = typeof latest.payload === 'string' ? JSON.parse(latest.payload) : latest.payload;
+            cloudCtx.isApplyingRemote = true;
+            mergeRemotePayloadIntoLocal(parsedLatest);
+          } catch (_) {
+          } finally {
+            cloudCtx.isApplyingRemote = false;
+          }
+        }
 
-      gun.get(roomKey).put({
-        updatedAt: nowTs,
-        payload: payloadStr
-      });
+        const nowTs = Date.now();
+        cloudCtx.lastPushAt = nowTs;
+        const payloadStr = JSON.stringify({
+          syncKey: code,
+          updatedAt: nowTs,
+          children: window.appState.children
+        });
 
-      window.saveLocalOnlyState();
-      window.renderAll();
-      const now = new Date();
-      const hh = String(now.getHours()).padStart(2, '0');
-      const mm = String(now.getMinutes()).padStart(2, '0');
-      updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
-      if (forceNotify) {
-        window.showToast(`👨‍👩‍👧‍👦 [${code}] 비밀번호로 모든 기기 기록이 연동되었어요!`, 'success');
-      }
+        gun.get(roomKey).put({
+          updatedAt: nowTs,
+          payload: payloadStr
+        });
+
+        window.saveLocalOnlyState();
+        window.renderAll();
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
+        if (forceNotify) {
+          window.showToast(`👨‍👩‍👧‍👦 [${code}] 비밀번호로 모든 기기 기록이 연동되었어요!`, 'success');
+        }
+      });
     };
 
     window.subscribeToFamilyCloud = async function(code, isManualConnect = false) {
@@ -710,6 +750,10 @@
       }
       if (cloudCtx.gunNode && cloudCtx.gunListener) {
         try { cloudCtx.gunNode.off(); } catch (_) {}
+      }
+      if (cloudCtx.pollTimer) {
+        clearInterval(cloudCtx.pollTimer);
+        cloudCtx.pollTimer = null;
       }
       cloudCtx.gunNode = null;
       cloudCtx.gunListener = null;
@@ -794,6 +838,13 @@
         applyGunRecord(data);
       };
       node.on(cloudCtx.gunListener);
+
+      // 태블릿·모바일·노트북이 동시에 열려 있을 때 놓치는 변경사항이 없도록 주기적 당겨오기 병합
+      cloudCtx.pollTimer = setInterval(() => {
+        if (!document.hidden && window.appState?.syncKey) {
+          pullFromGunOnce(window.appState.syncKey);
+        }
+      }, 6000);
 
       setTimeout(() => {
         window.pushStateToCloud(isManualConnect);
@@ -1431,7 +1482,6 @@
       child.stars = Math.max(0, (child.stars || 0) + (nextVal ? 2 : -2));
       saveState();
       renderAll();
-      showToast(nextVal ? `${subj} 완료! +2⭐ 적립했어요!` : `${subj} 체크를 해제했어요.`, nextVal ? 'success' : 'info');
     }
 
     function toggleDailyTask(taskKey) {
@@ -1443,686 +1493,6 @@
       child.dailyChecks[dateStr][taskKey] = nextVal;
       child.checkTimestamps[`${dateStr}_${taskKey}`] = Date.now();
       child.stars = Math.max(0, (child.stars || 0) + (nextVal ? 1 : -1));
-      saveState();
-      renderAll();
-      showToast(nextVal ? '약속 완료! +1⭐ 적립했어요!' : '체크를 해제했어요.', nextVal ? 'success' : 'info');
-    }
-
-    function claimExtraReading() {
-      const child = getActiveChild();
-      const dateStr = appState.activeDate;
-      if (!child.checkTimestamps) child.checkTimestamps = {};
-      const curCount = typeof child.extraReadingDates[dateStr] === 'number'
-        ? child.extraReadingDates[dateStr]
-        : (child.extraReadingDates[dateStr] ? 1 : 0);
-      const nextCount = curCount + 1;
-      child.extraReadingDates[dateStr] = nextCount;
-      child.checkTimestamps[`extra_${dateStr}`] = Date.now();
-      child.stars = (child.stars || 0) + 3;
-      saveState();
-      renderAll();
-      showToast(`📖 추가 독서 30분 ${nextCount}회차 완료! +3⭐ 적립했어요!`, 'success');
-    }
-
-    function cancelExtraReading() {
-      const child = getActiveChild();
-      const dateStr = appState.activeDate;
-      if (!child.checkTimestamps) child.checkTimestamps = {};
-      const curCount = typeof child.extraReadingDates[dateStr] === 'number'
-        ? child.extraReadingDates[dateStr]
-        : (child.extraReadingDates[dateStr] ? 1 : 0);
-      if (curCount <= 0) {
-        showToast('취소할 추가 독서 적립 내역이 없어요.', 'info');
-        return;
-      }
-      const nextCount = curCount - 1;
-      if (nextCount === 0) {
-        delete child.extraReadingDates[dateStr];
-      } else {
-        child.extraReadingDates[dateStr] = nextCount;
-      }
-      child.checkTimestamps[`extra_${dateStr}`] = Date.now();
-      child.stars = Math.max(0, (child.stars || 0) - 3);
-      saveState();
-      renderAll();
-      showToast(`추가 독서 30분 1회 취소했어요. (현재 ${nextCount}회)`, 'info');
-    }
-
-    function addSelfTask() {
-      const input = document.getElementById('self-task-input');
-      const title = (input?.value || '').trim();
-      if (!title) {
-        showToast('스스로 한 일 내용을 입력해 주세요!', 'warn');
-        return;
-      }
-      const child = getActiveChild();
-      const dateStr = appState.activeDate;
-      if (!child.selfTasksByDate) child.selfTasksByDate = {};
-      if (!child.selfTasksByDate[dateStr]) child.selfTasksByDate[dateStr] = [];
-      if (child.selfTasksByDate[dateStr].length >= 7) {
-        showToast('하루 최대 7개까지 추가할 수 있어요!', 'warn');
-        return;
-      }
-      child.selfTasksByDate[dateStr].push({ id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, title });
-      child.stars = (child.stars || 0) + 1;
-      if (input) input.value = '';
-      saveState();
-      renderAll();
-      showToast(`🌱 '${title}' 추가! +1⭐ 적립했어요!`, 'success');
-    }
-
-    function removeSelfTask(taskId) {
-      const child = getActiveChild();
-      const dateStr = appState.activeDate;
-      const list = (child.selfTasksByDate && child.selfTasksByDate[dateStr]) || [];
-      const idx = list.findIndex(item => item.id === taskId);
-      if (idx === -1) return;
-      list.splice(idx, 1);
-      child.stars = Math.max(0, (child.stars || 0) - 1);
-      saveState();
-      renderAll();
-      showToast('스스로 한 일 항목을 삭제했어요.', 'info');
-    }
-
-    function stampPraise() {
-      const child = getActiveChild();
-      const dateStr = appState.activeDate;
-      if (!child.dailyChecks[dateStr]) child.dailyChecks[dateStr] = {};
-      child.dailyChecks[dateStr].praiseCount = (child.dailyChecks[dateStr].praiseCount || 0) + 1;
-      child.stars = (child.stars || 0) + 3;
-      saveState();
-      renderAll();
-      showToast('💮 칭찬 도장 쾅! +3⭐ 적립했어요!', 'success');
-    }
-
-    function saveReadingLog() {
-      const titleEl = document.getElementById('book-title-input');
-      const minEl = document.getElementById('book-minutes-input');
-      const noteEl = document.getElementById('book-note-input');
-      const title = (titleEl?.value || '').trim();
-      const minutes = Math.max(1, parseInt(minEl?.value || '30', 10) || 30);
-      const note = (noteEl?.value || '').trim();
-      if (!title) {
-        showToast('책 제목을 입력해 주세요!', 'warn');
-        return;
-      }
-      const child = getActiveChild();
-      const dateStr = appState.activeDate;
-      child.readings.unshift({ id: Date.now(), date: dateStr, title, minutes, note });
-
-      const existing = child.library.find(b => b.title === title);
-      if (existing) {
-        existing.readCount = (existing.readCount || 1) + 1;
-        existing.totalMinutes = (existing.totalMinutes || 0) + minutes;
-        existing.lastDate = dateStr;
-      } else {
-        child.library.unshift({ title, readCount: 1, totalMinutes: minutes, lastDate: dateStr });
-      }
-
-      child.stars = (child.stars || 0) + 2;
-      if (titleEl) titleEl.value = '';
-      if (minEl) minEl.value = '';
-      if (noteEl) noteEl.value = '';
-      saveState();
-      renderAll();
-      showToast(`📘 '${title}' 독서 기록 저장 & 서재 등록 완료! (+2⭐)`, 'success');
-    }
-
-    function selectWeather(weather) {
-      appState.selectedWeather = weather;
-      document.querySelectorAll('.weather-btn').forEach(btn => {
-        const active = btn.dataset.weather === weather;
-        btn.className = active
-          ? 'weather-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-100 text-amber-900 border border-amber-300'
-          : 'weather-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200';
-      });
-      saveState();
-    }
-
-    function selectMood(mood) {
-      appState.selectedMood = mood;
-      document.querySelectorAll('.mood-btn').forEach(btn => {
-        const active = btn.dataset.mood === mood;
-        btn.className = active
-          ? 'mood-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-100 text-indigo-900 border border-indigo-300'
-          : 'mood-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200';
-      });
-      saveState();
-    }
-
-    function saveDiaryEntry() {
-      const titleEl = document.getElementById('diary-title-input');
-      const contentEl = document.getElementById('diary-content-input');
-      const momEl = document.getElementById('mom-comment-input');
-      const title = (titleEl?.value || '').trim();
-      const content = (contentEl?.value || '').trim();
-      const momComment = (momEl?.value || '').trim();
-      if (!title && !content) {
-        showToast('일기 제목이나 내용을 적어 주세요!', 'warn');
-        return;
-      }
-      const child = getActiveChild();
-      child.diaries.unshift({
-        id: Date.now(),
-        date: appState.activeDate,
-        weather: appState.selectedWeather || '☀️ 맑음',
-        mood: appState.selectedMood || '😄 신나요',
-        title: title || '오늘의 일기',
-        content,
-        momComment
-      });
-      child.stars = (child.stars || 0) + 2;
-      if (titleEl) titleEl.value = '';
-      if (contentEl) contentEl.value = '';
-      if (momEl) momEl.value = '';
-      saveState();
-      renderAll();
-      showToast('✏️ 오늘의 일기를 저장했어요! (+2⭐)', 'success');
-    }
-
-    function triggerHeaderSync() {
-      saveLocalOnlyState();
-      if (typeof window.pushStateToCloud === 'function') {
-        window.pushStateToCloud(true);
-      } else {
-        const badge = document.getElementById('sync-status-badge');
-        if (badge) {
-          const now = new Date();
-          const hh = String(now.getHours()).padStart(2, '0');
-          const mm = String(now.getMinutes()).padStart(2, '0');
-          badge.textContent = `🔒 3중 저장 완료 (${hh}:${mm})`;
-        }
-        showToast('localStorage · IndexedDB · 세션 3중 잠금 저장이 완료되었어요!', 'success');
-      }
-    }
-
-    const threeCtx = {
-      initialized: false,
-      scene: null,
-      camera: null,
-      renderer: null,
-      groundMesh: null,
-      sceneryGroup: null,
-      creatureGroup: null,
-      creaturesMeta: [],
-      yaw: 0.45,
-      pitch: 0.55,
-      distance: 10.5,
-      dragging: false,
-      lastX: 0,
-      lastY: 0,
-      clock: null
-    };
-
-    function buildZoneScenery(zone) {
-      if (!threeCtx.sceneryGroup) return;
-      while (threeCtx.sceneryGroup.children.length > 0) {
-        threeCtx.sceneryGroup.remove(threeCtx.sceneryGroup.children[0]);
-      }
-      const g = threeCtx.sceneryGroup;
-
-      if (zone === 'forest') {
-        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 });
-        const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.6 });
-        const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.6 });
-        const mushroomCapMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 });
-        const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
-
-        for (let i = 0; i < 10; i++) {
-          const ang = (i / 10) * Math.PI * 2 + 0.2;
-          const r = 4.7 + (i % 2) * 0.7;
-          const tree = new THREE.Group();
-          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 1.1, 8), trunkMat);
-          trunk.position.y = 0.55;
-          tree.add(trunk);
-          const c1 = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.4, 8), leafMat1);
-          c1.position.y = 1.45;
-          tree.add(c1);
-          const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.1, 8), leafMat2);
-          c2.position.y = 2.15;
-          tree.add(c2);
-          tree.position.set(Math.cos(ang) * r, 0, Math.sin(ang) * r);
-          g.add(tree);
-        }
-
-        for (let i = 0; i < 6; i++) {
-          const ang = (i / 6) * Math.PI * 2 + 0.5;
-          const r = 3.4 + (i % 2) * 0.6;
-          const mush = new THREE.Group();
-          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.32, 8), whiteMat);
-          stem.position.y = 0.16;
-          mush.add(stem);
-          const cap = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10, 0, Math.PI * 2, 0, Math.PI / 2), mushroomCapMat);
-          cap.position.y = 0.3;
-          mush.add(cap);
-          mush.position.set(Math.cos(ang) * r, 0, Math.sin(ang) * r);
-          g.add(mush);
-        }
-      } else if (zone === 'beach') {
-        const waterRing = new THREE.Mesh(
-          new THREE.RingGeometry(6.3, 12.5, 40),
-          new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.25, side: THREE.DoubleSide })
-        );
-        waterRing.rotation.x = -Math.PI / 2;
-        waterRing.position.y = -0.02;
-        g.add(waterRing);
-
-        const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.7 });
-        const palmLeafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.5 });
-        for (let i = 0; i < 5; i++) {
-          const ang = (i / 5) * Math.PI * 2 + 0.3;
-          const r = 4.9;
-          const palm = new THREE.Group();
-          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 2.3, 8), palmTrunkMat);
-          trunk.position.y = 1.1;
-          trunk.rotation.z = 0.16;
-          palm.add(trunk);
-          for (let k = 0; k < 5; k++) {
-            const frond = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.08, 0.34), palmLeafMat);
-            const fa = (k / 5) * Math.PI * 2;
-            frond.position.set(Math.cos(fa) * 0.52 - 0.18, 2.22, Math.sin(fa) * 0.52);
-            frond.rotation.y = -fa;
-            frond.rotation.z = -0.25;
-            palm.add(frond);
-          }
-          palm.position.set(Math.cos(ang) * r, 0, Math.sin(ang) * r);
-          palm.rotation.y = -ang;
-          g.add(palm);
-        }
-
-        const coralColors = [0xf43f5e, 0xf97316, 0xa855f7, 0x06b6d4];
-        for (let i = 0; i < 8; i++) {
-          const ang = (i / 8) * Math.PI * 2 + 0.15;
-          const r = 5.3;
-          const coral = new THREE.Mesh(
-            new THREE.DodecahedronGeometry(0.32, 0),
-            new THREE.MeshStandardMaterial({ color: coralColors[i % coralColors.length], roughness: 0.4 })
-          );
-          coral.position.set(Math.cos(ang) * r, 0.25, Math.sin(ang) * r);
-          g.add(coral);
-        }
-      } else if (zone === 'space') {
-        const starGeo = new THREE.BufferGeometry();
-        const starPositions = [];
-        for (let i = 0; i < 180; i++) {
-          const r = 11 + Math.random() * 14;
-          const theta = Math.random() * Math.PI * 2;
-          const phi = Math.random() * Math.PI * 0.55;
-          starPositions.push(
-            Math.cos(theta) * Math.sin(phi) * r,
-            Math.cos(phi) * r + 1.5,
-            Math.sin(theta) * Math.sin(phi) * r
-          );
-        }
-        starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
-        const starField = new THREE.Points(
-          starGeo,
-          new THREE.PointsMaterial({ color: 0xfef08a, size: 0.24 })
-        );
-        g.add(starField);
-
-        const planetGroup = new THREE.Group();
-        const planet = new THREE.Mesh(
-          new THREE.SphereGeometry(1.1, 20, 20),
-          new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0x78350f, emissiveIntensity: 0.35 })
-        );
-        planetGroup.add(planet);
-        const ring = new THREE.Mesh(
-          new THREE.RingGeometry(1.45, 2.1, 32),
-          new THREE.MeshStandardMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
-        );
-        ring.rotation.x = 1.15;
-        planetGroup.add(ring);
-        planetGroup.position.set(-6.5, 5.4, -7.2);
-        g.add(planetGroup);
-
-        const crystalColors = [0x38bdf8, 0xc084fc, 0x34d399];
-        for (let i = 0; i < 8; i++) {
-          const ang = (i / 8) * Math.PI * 2;
-          const r = 5.2;
-          const crystal = new THREE.Mesh(
-            new THREE.OctahedronGeometry(0.42, 0),
-            new THREE.MeshStandardMaterial({
-              color: crystalColors[i % crystalColors.length],
-              emissive: crystalColors[i % crystalColors.length],
-              emissiveIntensity: 0.35
-            })
-          );
-          crystal.scale.set(0.75, 1.8, 0.75);
-          crystal.position.set(Math.cos(ang) * r, 0.65, Math.sin(ang) * r);
-          g.add(crystal);
-        }
-      } else if (zone === 'candy') {
-        const castleMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.4 });
-        const creamMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
-        const roofMat = new THREE.MeshStandardMaterial({ color: 0xa855f7, roughness: 0.35 });
-
-        for (let i = 0; i < 4; i++) {
-          const ang = (i / 4) * Math.PI * 2 + Math.PI / 4;
-          const r = 5.0;
-          const tower = new THREE.Group();
-          const base = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.55, 1.9, 14), castleMat);
-          base.position.y = 0.95;
-          tower.add(base);
-          const icing = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.1, 8, 16), creamMat);
-          icing.rotation.x = Math.PI / 2;
-          icing.position.y = 1.88;
-          tower.add(icing);
-          const roof = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.15, 14), roofMat);
-          roof.position.y = 2.45;
-          tower.add(roof);
-          tower.position.set(Math.cos(ang) * r, 0, Math.sin(ang) * r);
-          g.add(tower);
-        }
-
-        const candyColors = [0xf43f5e, 0x38bdf8, 0xfacc15, 0x4ade80];
-        for (let i = 0; i < 8; i++) {
-          const ang = (i / 8) * Math.PI * 2;
-          const r = 4.6;
-          const lolli = new THREE.Group();
-          const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 8), creamMat);
-          stick.position.y = 0.6;
-          lolli.add(stick);
-          const disc = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.38, 0.38, 0.14, 16),
-            new THREE.MeshStandardMaterial({ color: candyColors[i % candyColors.length], roughness: 0.3 })
-          );
-          disc.rotation.x = Math.PI / 2;
-          disc.position.y = 1.32;
-          lolli.add(disc);
-          lolli.position.set(Math.cos(ang) * r, 0, Math.sin(ang) * r);
-          lolli.rotation.y = -ang + Math.PI / 2;
-          g.add(lolli);
-        }
-      } else {
-        const props = [
-          { type: 'tree', ang: 0.4 },
-          { type: 'tree', ang: 1.1 },
-          { type: 'palm', ang: 2.0 },
-          { type: 'palm', ang: 2.7 },
-          { type: 'crystal', ang: 3.6 },
-          { type: 'crystal', ang: 4.3 },
-          { type: 'candy', ang: 5.1 },
-          { type: 'candy', ang: 5.8 }
-        ];
-        props.forEach((p, idx) => {
-          const r = 5.1;
-          const x = Math.cos(p.ang) * r;
-          const z = Math.sin(p.ang) * r;
-          if (p.type === 'tree') {
-            const tree = new THREE.Group();
-            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.0, 8), new THREE.MeshStandardMaterial({ color: 0x78350f }));
-            trunk.position.y = 0.5;
-            tree.add(trunk);
-            const crown = new THREE.Mesh(new THREE.ConeGeometry(0.78, 1.5, 8), new THREE.MeshStandardMaterial({ color: 0x16a34a }));
-            crown.position.y = 1.5;
-            tree.add(crown);
-            tree.position.set(x, 0, z);
-            g.add(tree);
-          } else if (p.type === 'palm') {
-            const palm = new THREE.Group();
-            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 1.9, 8), new THREE.MeshStandardMaterial({ color: 0x92400e }));
-            trunk.position.y = 0.95;
-            palm.add(trunk);
-            const top = new THREE.Mesh(new THREE.SphereGeometry(0.65, 10, 8), new THREE.MeshStandardMaterial({ color: 0x22c55e }));
-            top.scale.set(1.4, 0.45, 1.4);
-            top.position.y = 1.9;
-            palm.add(top);
-            palm.position.set(x, 0, z);
-            g.add(palm);
-          } else if (p.type === 'crystal') {
-            const crystal = new THREE.Mesh(
-              new THREE.OctahedronGeometry(0.42, 0),
-              new THREE.MeshStandardMaterial({ color: 0x818cf8, emissive: 0x4f46e5, emissiveIntensity: 0.35 })
-            );
-            crystal.scale.set(0.8, 1.8, 0.8);
-            crystal.position.set(x, 0.65, z);
-            g.add(crystal);
-          } else {
-            const lolli = new THREE.Group();
-            const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 8), new THREE.MeshStandardMaterial({ color: 0xffffff }));
-            stick.position.y = 0.55;
-            lolli.add(stick);
-            const disc = new THREE.Mesh(
-              new THREE.CylinderGeometry(0.36, 0.36, 0.14, 14),
-              new THREE.MeshStandardMaterial({ color: idx % 2 === 0 ? 0xf472b6 : 0xfacc15 })
-            );
-            disc.rotation.x = Math.PI / 2;
-            disc.position.y = 1.25;
-            lolli.add(disc);
-            lolli.position.set(x, 0, z);
-            g.add(lolli);
-          }
-        });
-      }
-    }
-
-    function updateVillageTheme() {
-      if (!threeCtx.initialized || !threeCtx.scene || !threeCtx.groundMesh) return;
-      const zone = appState.villageZone || 'all';
-      const themes = {
-        all: { sky: 0xdbeafe, ground: 0x86efac },
-        forest: { sky: 0xbbf7d0, ground: 0x22c55e },
-        beach: { sky: 0xbae6fd, ground: 0xfde047 },
-        space: { sky: 0x0f172a, ground: 0x312e81 },
-        candy: { sky: 0xfbcfe8, ground: 0xf9a8d4 }
-      };
-      const t = themes[zone] || themes.all;
-      threeCtx.scene.background = new THREE.Color(t.sky);
-      threeCtx.groundMesh.material.color.setHex(t.ground);
-      buildZoneScenery(zone);
-    }
-
-    function initThreeVillage() {
-      const wrap = document.getElementById('village-canvas-wrap');
-      if (!wrap || typeof THREE === 'undefined') return;
-      if (threeCtx.initialized) {
-        const w = wrap.clientWidth || 600;
-        const h = wrap.clientHeight || 360;
-        threeCtx.camera.aspect = w / h;
-        threeCtx.camera.updateProjectionMatrix();
-        threeCtx.renderer.setSize(w, h);
-        return;
-      }
-
-      const w = wrap.clientWidth || 600;
-      const h = wrap.clientHeight || 360;
-      const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0xdbeafe);
-
-      const camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
-      const renderer = new THREE.WebGLRenderer({ antialias: true });
-      renderer.setSize(w, h);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      wrap.innerHTML = '';
-      wrap.appendChild(renderer.domElement);
-
-      const hemi = new THREE.HemisphereLight(0xffffff, 0x94a3b8, 0.95);
-      hemi.position.set(0, 15, 0);
-      scene.add(hemi);
-
-      const dir = new THREE.DirectionalLight(0xffffff, 0.8);
-      dir.position.set(6, 12, 8);
-      scene.add(dir);
-
-      const ground = new THREE.Mesh(
-        new THREE.CylinderGeometry(6.5, 6.8, 0.5, 32),
-        new THREE.MeshStandardMaterial({ color: 0x86efac, roughness: 0.75 })
-      );
-      ground.position.y = -0.25;
-      scene.add(ground);
-
-      const sceneryGroup = new THREE.Group();
-      scene.add(sceneryGroup);
-
-      const creatureGroup = new THREE.Group();
-      scene.add(creatureGroup);
-
-      threeCtx.scene = scene;
-      threeCtx.camera = camera;
-      threeCtx.renderer = renderer;
-      threeCtx.groundMesh = ground;
-      threeCtx.sceneryGroup = sceneryGroup;
-      threeCtx.creatureGroup = creatureGroup;
-      threeCtx.clock = new THREE.Clock();
-      threeCtx.initialized = true;
-      updateVillageTheme();
-
-      const raycaster = new THREE.Raycaster();
-      const pointer = new THREE.Vector2();
-      let downX = 0;
-      let downY = 0;
-
-      renderer.domElement.addEventListener('pointerdown', e => {
-        threeCtx.dragging = true;
-        threeCtx.lastX = e.clientX;
-        threeCtx.lastY = e.clientY;
-        downX = e.clientX;
-        downY = e.clientY;
-      });
-
-      window.addEventListener('pointermove', e => {
-        if (!threeCtx.dragging) return;
-        const dx = e.clientX - threeCtx.lastX;
-        const dy = e.clientY - threeCtx.lastY;
-        threeCtx.lastX = e.clientX;
-        threeCtx.lastY = e.clientY;
-        threeCtx.yaw -= dx * 0.008;
-        threeCtx.pitch = Math.max(0.22, Math.min(1.2, threeCtx.pitch + dy * 0.008));
-      });
-
-      window.addEventListener('pointerup', e => {
-        if (!threeCtx.dragging) return;
-        threeCtx.dragging = false;
-        const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
-        if (moved < 6 && threeCtx.creaturesMeta.length > 0) {
-          const rect = renderer.domElement.getBoundingClientRect();
-          pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-          pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-          raycaster.setFromCamera(pointer, camera);
-          const hits = raycaster.intersectObjects(threeCtx.creatureGroup.children, true);
-          if (hits.length > 0) {
-            let obj = hits[0].object;
-            while (obj.parent && obj.parent !== threeCtx.creatureGroup) {
-              obj = obj.parent;
-            }
-            const meta = threeCtx.creaturesMeta.find(m => m.mesh === obj);
-            if (meta) {
-              const { line, actionName } = triggerCreaturePerformance(meta);
-              const banner = document.getElementById('village-action-banner');
-              if (banner) {
-                banner.textContent = `💬 ${meta.label}: "${line}" (${actionName}!)`;
-              }
-            }
-          }
-        }
-      });
-
-      window.addEventListener('resize', () => {
-        if (!threeCtx.initialized) return;
-        const w2 = wrap.clientWidth || 600;
-        const h2 = wrap.clientHeight || 360;
-        threeCtx.camera.aspect = w2 / h2;
-        threeCtx.camera.updateProjectionMatrix();
-        threeCtx.renderer.setSize(w2, h2);
-      });
-
-      function animateVillage() {
-        requestAnimationFrame(animateVillage);
-        const dt = Math.min(0.05, threeCtx.clock.getDelta());
-        const elapsed = threeCtx.clock.getElapsedTime();
-
-        const cx = Math.sin(threeCtx.yaw) * Math.cos(threeCtx.pitch) * threeCtx.distance;
-        const cy = Math.sin(threeCtx.pitch) * threeCtx.distance + 1.2;
-        const cz = Math.cos(threeCtx.yaw) * Math.cos(threeCtx.pitch) * threeCtx.distance;
-        camera.position.set(cx, cy, cz);
-        camera.lookAt(0, 0.9, 0);
-
-        threeCtx.creaturesMeta.forEach(meta => {
-          const m = meta.mesh;
-          const dx = meta.targetX - m.position.x;
-          const dz = meta.targetZ - m.position.z;
-          const dist = Math.hypot(dx, dz);
-
-          if (dist < 0.35) {
-            const ang = Math.random() * Math.PI * 2;
-            const rad = 0.8 + Math.random() * 3.8;
-            meta.targetX = Math.cos(ang) * rad;
-            meta.targetZ = Math.sin(ang) * rad;
-          } else {
-            const step = Math.min(dist, meta.speed * dt);
-            m.position.x += (dx / dist) * step;
-            m.position.z += (dz / dist) * step;
-            const moveAngle = Math.atan2(dx, dz);
-            m.rotation.y = meta.isCrab ? moveAngle + Math.PI / 2 : moveAngle;
-          }
-
-          meta.autoTalkCooldown -= dt;
-          if (meta.autoTalkCooldown <= 0 && meta.speechTimer <= 0) {
-            triggerCreaturePerformance(meta);
-            meta.autoTalkCooldown = 7 + Math.random() * 8;
-          }
-
-          if (meta.speechTimer > 0) {
-            meta.speechTimer -= dt;
-            if (meta.speechTimer <= 0 && meta.bubbleSprite) {
-              m.remove(meta.bubbleSprite);
-              if (meta.bubbleSprite.material.map) meta.bubbleSprite.material.map.dispose();
-              meta.bubbleSprite.material.dispose();
-              meta.bubbleSprite = null;
-            }
-          }
-
-          if (meta.actionTimer > 0) {
-            meta.actionTimer -= dt;
-            const p = Math.max(0, meta.actionTimer / 1.8);
-            const t = 1 - p;
-            m.rotation.x = 0;
-            m.rotation.z = 0;
-            if (meta.actionType === 0) {
-              m.position.y = Math.sin(t * Math.PI) * 1.35;
-              m.rotation.y += dt * 10;
-            } else if (meta.actionType === 1) {
-              m.position.y = Math.abs(Math.sin(t * Math.PI * 4)) * 0.35;
-              m.rotation.z = Math.sin(t * Math.PI * 6) * 0.32;
-            } else if (meta.actionType === 2) {
-              m.position.y = Math.sin(t * Math.PI) * 1.25;
-              m.rotation.x = t * Math.PI * 2;
-            } else if (meta.actionType === 3) {
-              m.position.y = Math.abs(Math.sin(t * Math.PI * 3)) * 0.9;
-            } else {
-              m.position.y = 0.08;
-              m.rotation.z = Math.sin(t * Math.PI * 8) * 0.25;
-            }
-            if (meta.actionTimer <= 0) {
-              m.position.y = 0;
-              m.rotation.x = 0;
-              m.rotation.z = 0;
-            }
-          } else {
-            m.position.y = Math.abs(Math.sin(elapsed * 3.5 + meta.phase)) * 0.12;
-          }
-        });
-
-        renderer.render(scene, camera);
-      }
-
-      animateVillage();
-    }
-
-    function selectChild(childId) {
-      if (!CHILD_CONFIGS[childId]) return;
-      appState.activeChild = childId;
-      saveState();
-      renderAll();
-      if (appState.activeTab === 'village') {
-        rebuildVillageCreatures();
-      }
-    }
-
-    function onDateChange(newDate) {
-      if (!newDate) return;
-      appState.activeDate = newDate;
       saveState();
       renderAll();
     }
@@ -3476,9 +2846,14 @@
       switchTab(appState.activeTab || 'planner');
       renderAll();
       restoreFromIndexedDBIfNeeded();
-      // 탭 전환/창 포커스 복귀 시 다른 기기에서 입력한 최신 기록 자동 동기화
+      // 탭 전환/창 포커스 복귀 또는 모바일/태블릿 화면 전환 시 다른 기기 기록 자동 병합 동기화
       window.addEventListener('focus', () => {
         if (typeof window.pushStateToCloud === 'function') {
+          window.pushStateToCloud(false);
+        }
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && typeof window.pushStateToCloud === 'function') {
           window.pushStateToCloud(false);
         }
       });

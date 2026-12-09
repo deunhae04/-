@@ -1,0 +1,1775 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>우리집 스터디 플래너</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f4f6fb;
+      color: #1e293b;
+      -webkit-tap-highlight-color: transparent;
+    }
+    input, textarea, select {
+      font-size: 16px !important;
+    }
+    .soft-card {
+      background: #ffffff;
+      border-radius: 22px;
+      border: 1px solid #e6ebf5;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.03);
+    }
+    .tab-btn {
+      transition: all 0.2s ease;
+    }
+    .tab-btn.active {
+      background-color: #eef2ff;
+      color: #4f46e5;
+      font-weight: 800;
+    }
+    .spell-error {
+      text-decoration: underline wavy #ef4444;
+      background-color: #fef2f2;
+      color: #dc2626;
+      padding: 0 2px;
+      border-radius: 3px;
+    }
+    /* 스크롤바 깔끔 정리 */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen pb-16">
+
+  <!-- 상단 고정 헤더 -->
+  <header class="bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-40">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <!-- 타이틀 -->
+      <div class="flex items-center gap-2">
+        <span class="text-2xl text-indigo-600">★</span>
+        <h1 class="text-xl sm:text-2xl font-black tracking-tight text-indigo-600">우리집 스터디 플래너</h1>
+        <span class="px-2.5 py-0.5 text-xs font-extrabold rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200">v4.5 최신</span>
+      </div>
+
+      <!-- 우측 유틸 버튼 (설정 / 백업 / 복원 / 동기화) -->
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <button onclick="window.openSettingsModal()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold flex items-center gap-1 transition">
+          ⚙️ 과제설정
+        </button>
+        <button onclick="window.exportBackup()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold flex items-center gap-1 transition">
+          💾 백업
+        </button>
+        <label class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold flex items-center gap-1 cursor-pointer transition">
+          📂 복원
+          <input type="file" accept=".json" onchange="window.importBackup(event)" class="hidden" />
+        </label>
+        <button onclick="window.openSyncModal()" id="sync-status-btn" class="px-3.5 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-50 border border-slate-200 text-slate-600 text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
+          <span id="sync-dot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+          <span id="sync-label">가족 동기화 (클릭)</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 서브 네비게이션: 아이 선택 + 요청하신 메뉴 순서 -->
+    <div class="max-w-5xl mx-auto px-4 py-2.5 border-t border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+      <!-- 아이 전환 및 형제 모아보기 -->
+      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+        <button id="btn-child-창현" onclick="window.switchChild('이창현')" class="px-4 py-2 rounded-full text-sm font-extrabold flex items-center gap-1.5 bg-indigo-600 text-white shadow-sm whitespace-nowrap transition">
+          👦 이창현
+        </button>
+        <button id="btn-child-동현" onclick="window.switchChild('이동현')" class="px-4 py-2 rounded-full text-sm font-extrabold flex items-center gap-1.5 bg-slate-100 text-slate-600 hover:bg-slate-200 whitespace-nowrap transition">
+          🧒 이동현
+        </button>
+        <button id="btn-view-compare" onclick="window.switchView('compare')" class="px-4 py-2 rounded-full text-sm font-extrabold flex items-center gap-1.5 bg-amber-100 text-amber-800 hover:bg-amber-200 whitespace-nowrap transition">
+          👥 형제 모아보기
+        </button>
+      </div>
+
+      <!-- 요청하신 메뉴 순서: 매일 체크 -> 독서 -> 일기 -> 서재/독서통계 -> 주별/월말 통계 -> 전체 달력 -> 모험 마을 -->
+      <nav class="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5">
+        <button id="nav-daily" onclick="window.switchView('daily')" class="tab-btn active px-3 py-1.5 rounded-xl text-sm font-bold text-slate-600 whitespace-nowrap">매일 체크</button>
+        <button id="nav-reading" onclick="window.switchView('reading')" class="tab-btn px-3 py-1.5 rounded-xl text-sm font-bold text-slate-600 whitespace-nowrap">독서</button>
+        <button id="nav-diary" onclick="window.switchView('diary')" class="tab-btn px-3 py-1.5 rounded-xl text-sm font-bold text-slate-600 whitespace-nowrap">일기</button>
+        <button id="nav-library" onclick="window.switchView('library')" class="tab-btn px-3 py-1.5 rounded-xl text-sm font-bold text-slate-600 whitespace-nowrap">서재/독서통계</button>
+        <button id="nav-stats" onclick="window.switchView('stats')" class="tab-btn px-3 py-1.5 rounded-xl text-sm font-bold text-slate-600 whitespace-nowrap">주별/월말 통계</button>
+        <button id="nav-calendar" onclick="window.switchView('calendar')" class="tab-btn px-3 py-1.5 rounded-xl text-sm font-bold text-slate-600 whitespace-nowrap">전체 달력</button>
+        <button id="nav-village" onclick="window.switchView('village')" class="tab-btn px-3 py-1.5 rounded-xl text-sm font-bold text-slate-600 whitespace-nowrap">🏰 모험 마을</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- 메인 컨테이너 -->
+  <main class="max-w-5xl mx-auto px-4 pt-5 space-y-5">
+
+    <!-- 상단 파트너 배너 (스크린샷 디자인 감성) -->
+    <section id="partner-banner" class="soft-card p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-4">
+        <div id="partner-avatar-box" class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-3xl sm:text-4xl shadow-inner">
+          💠
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="partner-level" class="px-2.5 py-0.5 rounded-lg bg-indigo-100 text-indigo-700 text-xs font-black">Lv.1</span>
+            <h2 id="partner-name" class="text-base sm:text-lg font-black text-slate-800">사파이어 썬더알</h2>
+          </div>
+          <div class="mt-2 flex items-center gap-2">
+            <div class="w-36 sm:w-48 h-2.5 bg-slate-100 rounded-full overflow-hidden">
+              <div id="partner-exp-bar" class="h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full transition-all duration-500" style="width: 10%;"></div>
+            </div>
+            <span id="partner-exp-text" class="text-xs font-bold text-slate-400">0 / 12 EXP</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 ml-auto">
+        <div class="px-4 py-2 rounded-2xl bg-amber-50/90 border border-amber-200 text-center">
+          <div class="text-[11px] font-bold text-amber-700">보유 별</div>
+          <div id="banner-stars" class="text-base sm:text-lg font-black text-amber-600">0 개</div>
+        </div>
+        <button onclick="window.switchView('village')" class="px-4 py-3 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-extrabold text-sm flex items-center gap-1.5 transition">
+          마을 가기 🏰
+        </button>
+      </div>
+    </section>
+
+    <!-- 1. 매일 체크 뷰 -->
+    <div id="view-daily" class="space-y-5">
+      <!-- 날짜 선택 바 -->
+      <div class="soft-card p-4 flex items-center justify-between">
+        <button onclick="window.changeDate(-1)" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">◀ 어제</button>
+        <div class="flex items-center gap-2">
+          <input type="date" id="current-date-input" onchange="window.onDateChange(this.value)" class="font-black text-lg text-slate-800 bg-transparent border-none focus:outline-none cursor-pointer" />
+          <span id="current-day-badge" class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-600 text-xs font-extrabold">월요일</span>
+        </div>
+        <button onclick="window.changeDate(1)" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">내일 ▶</button>
+      </div>
+
+      <!-- 오늘의 필수 과제 -->
+      <div class="soft-card p-5 sm:p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-lg font-black text-slate-800 flex items-center gap-2">✅ 오늘의 필수 과제</h3>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">완료할 때마다 별(⭐+1)과 경험치가 올라갑니다!</p>
+          </div>
+          <span id="daily-progress-badge" class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs sm:text-sm font-extrabold">0 / 3 완료</span>
+        </div>
+        <div id="required-tasks-list" class="space-y-2.5"></div>
+      </div>
+
+      <!-- 엄마과제 (국어 / 수학) -->
+      <div class="soft-card p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-lg font-black text-slate-800 flex items-center gap-2">📘 엄마과제 (국어 · 수학)</h3>
+            <p id="mom-task-guide" class="text-xs sm:text-sm text-indigo-600 font-bold mt-0.5">필수 요일이 아닌 날 풀면 자율 보너스 별(⭐+2) 지급!</p>
+          </div>
+          <span id="mom-required-tag" class="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-extrabold">오늘 필수 요일</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- 엄마국어 -->
+          <div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-3">
+            <label class="flex items-center justify-between cursor-pointer">
+              <div class="flex items-center gap-3">
+                <input type="checkbox" id="chk-mom-kor" onchange="window.toggleMomTask('kor')" class="w-6 h-6 rounded-lg accent-indigo-600 cursor-pointer" />
+                <span class="text-base font-extrabold text-slate-800">엄마국어</span>
+              </div>
+              <span id="badge-mom-kor" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-500">미완료</span>
+            </label>
+            <div class="flex items-center gap-2">
+              <input type="number" id="page-mom-kor-start" placeholder="시작쪽" oninput="window.updateMomPages('kor')" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-center font-bold" />
+              <span class="text-slate-400 font-bold">~</span>
+              <input type="number" id="page-mom-kor-end" placeholder="끝쪽" oninput="window.updateMomPages('kor')" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-center font-bold" />
+              <span class="text-xs font-bold text-slate-500 whitespace-nowrap">쪽</span>
+            </div>
+          </div>
+
+          <!-- 엄마수학 -->
+          <div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-3">
+            <label class="flex items-center justify-between cursor-pointer">
+              <div class="flex items-center gap-3">
+                <input type="checkbox" id="chk-mom-math" onchange="window.toggleMomTask('math')" class="w-6 h-6 rounded-lg accent-indigo-600 cursor-pointer" />
+                <span class="text-base font-extrabold text-slate-800">엄마수학</span>
+              </div>
+              <span id="badge-mom-math" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-500">미완료</span>
+            </label>
+            <div class="flex items-center gap-2">
+              <input type="number" id="page-mom-math-start" placeholder="시작쪽" oninput="window.updateMomPages('math')" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-center font-bold" />
+              <span class="text-slate-400 font-bold">~</span>
+              <input type="number" id="page-mom-math-end" placeholder="끝쪽" oninput="window.updateMomPages('math')" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-center font-bold" />
+              <span class="text-xs font-bold text-slate-500 whitespace-nowrap">쪽</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 스스로 추가하는 일 (집안일 / 공부 분리, 최대 7개) -->
+      <div class="soft-card p-5 sm:p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-lg font-black text-slate-800 flex items-center gap-2">🌟 스스로 추가하는 일 (최대 7개)</h3>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">집안일과 스스로 공부를 실천하면 보너스 별(⭐+1)을 받아요!</p>
+          </div>
+          <span id="extra-count-badge" class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700">0 / 7개</span>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2">
+          <select id="extra-category-select" class="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-bold text-slate-700">
+            <option value="house">🧹 집안일</option>
+            <option value="study">✏️ 공부</option>
+          </select>
+          <input type="text" id="extra-task-input" placeholder="예: 이불 정리하기, 한자 쓰기 1장..." onkeydown="if(event.key==='Enter') window.addExtraTask()" class="flex-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-medium focus:bg-white focus:border-indigo-400 focus:outline-none" />
+          <button onclick="window.addExtraTask()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm whitespace-nowrap transition">+ 추가</button>
+        </div>
+
+        <div id="extra-tasks-list" class="space-y-2"></div>
+      </div>
+
+      <!-- 엄마 칭찬 도장 -->
+      <div class="soft-card p-5 flex items-center justify-between bg-gradient-to-r from-amber-50/60 to-rose-50/60">
+        <div>
+          <h4 class="text-base sm:text-lg font-black text-slate-800">👑 오늘의 엄마 칭찬 도장</h4>
+          <p class="text-xs sm:text-sm text-slate-500">오늘 하루도 성실히 해낸 아이에게 보너스 별(⭐+3)을 찍어주세요!</p>
+        </div>
+        <button id="btn-mom-stamp" onclick="window.toggleMomStamp()" class="px-5 py-3 rounded-2xl font-black text-sm bg-white border-2 border-amber-300 text-amber-700 hover:bg-amber-100 shadow-sm transition">
+          💮 칭찬 도장 찍기
+        </button>
+      </div>
+    </div>
+
+    <!-- 2. 독서 뷰 (스크린샷 디자인 기반) -->
+    <div id="view-reading" class="hidden space-y-5">
+      <div class="soft-card p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span class="text-3xl">📖</span>
+            <div>
+              <h3 class="text-lg sm:text-xl font-black text-slate-800">오늘의 독서 기록</h3>
+              <p class="text-xs sm:text-sm text-slate-500">책을 30분씩 더 읽을 때마다 보너스 별(⭐+1)이 추가됩니다!</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="reading-bonus-badge" class="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 text-xs sm:text-sm font-extrabold">추가 독서: 0회 (총 30분)</span>
+            <button onclick="window.addExtraReadingTime()" class="px-4 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-sm shadow-sm transition">
+              + 30분 추가 독서 ⭐
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="md:col-span-2 space-y-1.5">
+            <label class="text-sm font-extrabold text-slate-700">책 제목</label>
+            <input type="text" id="read-book-title" oninput="window.saveReadingInput()" placeholder="읽은 책 제목을 적어주세요" class="w-full px-4 py-3 rounded-2xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-indigo-400 focus:outline-none font-medium" />
+          </div>
+          <div class="space-y-1.5">
+            <label class="text-sm font-extrabold text-slate-700">읽은 쪽수</label>
+            <div class="flex items-center gap-2">
+              <input type="number" id="read-page-start" oninput="window.saveReadingInput()" placeholder="시작" class="w-full px-3 py-3 rounded-2xl bg-slate-50 border border-slate-200 text-center font-bold focus:bg-white focus:outline-none" />
+              <span class="text-slate-400 font-bold">~</span>
+              <input type="number" id="read-page-end" oninput="window.saveReadingInput()" placeholder="끝" class="w-full px-3 py-3 rounded-2xl bg-slate-50 border border-slate-200 text-center font-bold focus:bg-white focus:outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label class="text-sm font-extrabold text-slate-700">가장 기억에 남는 문장 🔖</label>
+            <span class="text-xs text-slate-400">맞춤법·띄어쓰기 자동 체크</span>
+          </div>
+          <textarea id="read-quote" rows="3" oninput="window.saveReadingInput()" placeholder="책 속 멋진 문장을 따라 적어보세요." class="w-full p-4 rounded-2xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-indigo-400 focus:outline-none leading-relaxed"></textarea>
+          <div id="spellcheck-read-quote" class="text-xs text-slate-500 px-1"></div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-sm font-extrabold text-slate-700">오늘 책을 읽고 느낀 점 💭</label>
+          <textarea id="read-thought" rows="4" oninput="window.saveReadingInput()" placeholder="새롭게 알게 된 점이나 내 생각을 자유롭게 써보세요." class="w-full p-4 rounded-2xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-indigo-400 focus:outline-none leading-relaxed"></textarea>
+          <div id="spellcheck-read-thought" class="text-xs text-slate-500 px-1"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. 일기 뷰 -->
+    <div id="view-diary" class="hidden space-y-5">
+      <div class="soft-card p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-lg sm:text-xl font-black text-slate-800">✏️ 오늘의 성장 일기</h3>
+            <p class="text-xs sm:text-sm text-slate-500">오늘 있었던 즐거운 일이나 감사한 일을 기록해 보세요.</p>
+          </div>
+          <!-- 날씨 & 기분 선택기 -->
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="flex items-center gap-1 bg-slate-100 p-1.5 rounded-2xl" id="diary-weather-picker">
+              <button type="button" onclick="window.setDiaryMeta('weather','☀️')" data-val="☀️" class="w-9 h-9 rounded-xl text-lg hover:bg-white transition">☀️</button>
+              <button type="button" onclick="window.setDiaryMeta('weather','⛅')" data-val="⛅" class="w-9 h-9 rounded-xl text-lg hover:bg-white transition">⛅</button>
+              <button type="button" onclick="window.setDiaryMeta('weather','🌧️')" data-val="🌧️" class="w-9 h-9 rounded-xl text-lg hover:bg-white transition">🌧️</button>
+              <button type="button" onclick="window.setDiaryMeta('weather','❄️')" data-val="❄️" class="w-9 h-9 rounded-xl text-lg hover:bg-white transition">❄️</button>
+              <button type="button" onclick="window.setDiaryMeta('weather','⚡')" data-val="⚡" class="w-9 h-9 rounded-xl text-lg hover:bg-white transition">⚡</button>
+            </div>
+            <div class="flex items-center gap-1 bg-slate-100 p-1.5 rounded-2xl" id="diary-mood-picker">
+              <button type="button" onclick="window.setDiaryMeta('mood','😄')" data-val="😄" class="w-9 h-9 rounded-xl text-lg hover:bg-white transition">😄</button>
+              <button type="button" onclick="window.setDiaryMeta('mood','😊')" data-val="😊" class="w-9 h-9 rounded-xl text-lg hover:bg-white transition">😊</button>
+              <button type="button" onclick="window.setDiaryMeta('mood','🥱')" data-val="🥱" class="w-9 h-9 rounded-xl text-lg hover:bg-white transition">🥱</button>
+              <button type="button" onclick="window.setDiaryMeta('mood','😢')" data-val="😢" class="w-9 h-9 rounded-xl text-lg hover:bg-white transition">😢</button>
+              <button type="button" onclick="window.setDiaryMeta('mood','😤')" data-val="😤" class="w-9 h-9 rounded-xl text-lg hover:bg-white transition">😤</button>
+            </div>
+          </div>
+        </div>
+
+        <input type="text" id="diary-title" oninput="window.saveDiaryInput()" placeholder="오늘 일기의 제목을 지어주세요" class="w-full px-4 py-3.5 rounded-2xl bg-slate-50 border border-slate-200 font-extrabold text-base focus:bg-white focus:border-indigo-400 focus:outline-none" />
+        <textarea id="diary-content" rows="7" oninput="window.saveDiaryInput()" placeholder="오늘 어떤 재미있는 일이 있었나요? 차근차근 적어보세요." class="w-full p-4 rounded-2xl bg-slate-50 border border-slate-200 leading-relaxed focus:bg-white focus:border-indigo-400 focus:outline-none"></textarea>
+        <div id="spellcheck-diary-content" class="text-xs text-slate-500 px-1"></div>
+      </div>
+    </div>
+
+    <!-- 4. 서재 / 독서통계 뷰 -->
+    <div id="view-library" class="hidden space-y-5">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="soft-card p-5 text-center">
+          <div class="text-xs font-extrabold text-slate-400">오늘 읽은 독서량</div>
+          <div id="stat-read-today" class="text-2xl font-black text-indigo-600 mt-1">0쪽 · 0분</div>
+        </div>
+        <div class="soft-card p-5 text-center">
+          <div class="text-xs font-extrabold text-slate-400">최근 7일(주간) 누적</div>
+          <div id="stat-read-week" class="text-2xl font-black text-emerald-600 mt-1">0쪽 · 0분</div>
+        </div>
+        <div class="soft-card p-5 text-center">
+          <div class="text-xs font-extrabold text-slate-400">이번 달(월간) 총 독서</div>
+          <div id="stat-read-month" class="text-2xl font-black text-amber-600 mt-1">0쪽 · 0시간 0분</div>
+        </div>
+      </div>
+
+      <div class="soft-card p-5 sm:p-6 space-y-4">
+        <h3 class="text-lg font-black text-slate-800">📚 나의 누적 서재 갤러리</h3>
+        <div id="library-books-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </div>
+
+    <!-- 5. 주별 / 월말 통계 뷰 (공부 기록 모아보기) -->
+    <div id="view-stats" class="hidden space-y-5">
+      <div class="soft-card p-5 sm:p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-lg sm:text-xl font-black text-slate-800">📊 주별 · 월말 학습 기록 종합 통계</h3>
+            <p class="text-xs sm:text-sm text-slate-500">그동안 성실하게 해낸 필수 과제, 엄마과제, 스스로 한 공부 발자취입니다.</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="window.setStatsPeriod('week')" id="btn-stats-week" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs sm:text-sm font-extrabold">최근 7일(주간)</button>
+            <button onclick="window.setStatsPeriod('month')" id="btn-stats-month" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs sm:text-sm font-extrabold">이번 달(월말)</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-100 text-center">
+            <div class="text-xs font-bold text-indigo-700">필수 과제 달성률</div>
+            <div id="study-stat-rate" class="text-2xl font-black text-indigo-600 mt-1">0%</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-100 text-center">
+            <div class="text-xs font-bold text-emerald-700">엄마과제 누적 쪽수</div>
+            <div id="study-stat-mom" class="text-2xl font-black text-emerald-600 mt-1">0쪽</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-100 text-center">
+            <div class="text-xs font-bold text-amber-700">스스로 한 일</div>
+            <div id="study-stat-extra" class="text-2xl font-black text-amber-600 mt-1">0개</div>
+          </div>
+          <div class="p-4 rounded-2xl bg-rose-50/70 border border-rose-100 text-center">
+            <div class="text-xs font-bold text-rose-700">엄마 칭찬 도장</div>
+            <div id="study-stat-stamps" class="text-2xl font-black text-rose-600 mt-1">0회</div>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <h4 class="text-base font-extrabold text-slate-700">🗓️ 날짜별 학습 발자취 타임라인</h4>
+          <div id="study-timeline-list" class="space-y-2.5"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 6. 전체 달력 뷰 -->
+    <div id="view-calendar" class="hidden space-y-5">
+      <div class="soft-card p-5 sm:p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <button onclick="window.changeCalendarMonth(-1)" class="px-3.5 py-2 rounded-xl bg-slate-100 font-bold text-sm">◀ 이전 달</button>
+          <h3 id="calendar-month-title" class="text-lg sm:text-xl font-black text-slate-800">2026년 12월</h3>
+          <button onclick="window.changeCalendarMonth(1)" class="px-3.5 py-2 rounded-xl bg-slate-100 font-bold text-sm">다음 달 ▶</button>
+        </div>
+        <div class="grid grid-cols-7 text-center text-xs font-extrabold text-slate-400 py-2">
+          <div class="text-rose-500">일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div class="text-blue-500">토</div>
+        </div>
+        <div id="calendar-days-grid" class="grid grid-cols-7 gap-1.5 sm:gap-2"></div>
+      </div>
+    </div>
+
+    <!-- 7. 모험 마을 뷰 (4대 테마 구역 분산 3D 메타버스 월드) -->
+    <div id="view-village" class="hidden space-y-5">
+      <div class="soft-card overflow-hidden">
+        <!-- 마을 구역 분산 탭 -->
+        <div class="p-4 bg-gradient-to-r from-indigo-600 to-purple-600 text-white flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="text-lg sm:text-xl font-black flex items-center gap-2">🏰 환상의 수호신 메타버스 마을</h3>
+            <p class="text-xs text-indigo-100 mt-0.5">드래그해서 360도 회전하고, 수호신을 터치해 보세요! 구역별로 분산 배치할 수 있어요.</p>
+          </div>
+          <button onclick="window.summonNewCreature()" class="px-4 py-2.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-900 font-black text-sm shadow-md transition">
+            ✨ 단 7별로 수호신 소환!
+          </button>
+        </div>
+
+        <!-- 4대 테마 구역 탭 -->
+        <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center gap-2 overflow-x-auto no-scrollbar">
+          <button onclick="window.switchVillageZone(0)" id="zone-btn-0" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-extrabold whitespace-nowrap">🌿 1구역: 초원 마을</button>
+          <button onclick="window.switchVillageZone(1)" id="zone-btn-1" class="px-3.5 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-600 text-xs sm:text-sm font-extrabold whitespace-nowrap">🌊 2구역: 크리스탈 호수</button>
+          <button onclick="window.switchVillageZone(2)" id="zone-btn-2" class="px-3.5 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-600 text-xs sm:text-sm font-extrabold whitespace-nowrap">☁️ 3구역: 천공 구름신전</button>
+          <button onclick="window.switchVillageZone(3)" id="zone-btn-3" class="px-3.5 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-600 text-xs sm:text-sm font-extrabold whitespace-nowrap">🌋 4구역: 화산 요새</button>
+        </div>
+
+        <!-- 3D 뷰포트 (모바일 터치 스크롤 보호) -->
+        <div id="three-village-container" class="w-full h-72 sm:h-96 md:h-[420px] relative overflow-hidden bg-sky-200 select-none touch-pan-y">
+          <!-- 단독 순차 대화 말풍선 카드 (가독성 최적화) -->
+          <div id="village-chat-overlay" class="hidden absolute bottom-4 left-1/2 -translate-x-1/2 z-20 w-[90%] max-w-md bg-white/95 backdrop-blur-md px-4 py-3 rounded-2xl shadow-lg border border-indigo-100 flex items-center gap-3 transition-all">
+            <span id="village-chat-icon" class="text-2xl">🐉</span>
+            <div class="text-xs sm:text-sm">
+              <div id="village-chat-speaker" class="font-black text-indigo-700">이클립스 나이트 드래곤</div>
+              <div id="village-chat-text" class="font-bold text-slate-700 mt-0.5">오늘도 책 읽고 별 모으느라 정말 멋졌어!</div>
+            </div>
+          </div>
+
+          <!-- 크리처 0마리일 때 환영 푯말 -->
+          <div id="village-empty-sign" class="hidden absolute inset-0 flex items-center justify-center pointer-events-none z-10">
+            <div class="bg-white/90 backdrop-blur-sm px-6 py-4 rounded-3xl shadow-md text-center border border-amber-200 mx-4">
+              <div class="text-3xl mb-1">🥚✨</div>
+              <div class="font-black text-slate-800 text-sm sm:text-base">아직 이 구역에 깨어난 수호신이 없어요!</div>
+              <div class="text-xs text-slate-500 mt-1">위의 [단 7별로 수호신 소환!]을 누르거나 도감에서 이사시켜 보세요!</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 나의 수호 크리처 도감 & 구역 이사 배치 -->
+      <div class="soft-card p-5 sm:p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h4 class="text-lg font-black text-slate-800">📖 나의 수호 크리처 도감 (구역 배치 관리)</h4>
+          <span id="creature-total-badge" class="text-xs font-extrabold px-3 py-1 rounded-full bg-indigo-50 text-indigo-700">보유 0마리</span>
+        </div>
+        <div id="creature-dex-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </div>
+
+    <!-- 8. 형제 모아보기 뷰 -->
+    <div id="view-compare" class="hidden space-y-5">
+      <div class="soft-card p-5 sm:p-6 space-y-4">
+        <h3 class="text-lg sm:text-xl font-black text-slate-800">👥 우리집 형제 오늘의 실시간 현황</h3>
+        <div id="compare-grid" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- 가족 동기화 모달 -->
+  <div id="modal-sync" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <h3 class="text-xl font-black text-slate-800">🌐 가족 실시간 동기화 연결</h3>
+      <p class="text-sm text-slate-600 leading-relaxed">
+        PC, 태블릿, 스마트폰 모두 <strong>똑같은 가족 코드</strong>를 입력하면 어디서든 0.2초 만에 기록이 실시간으로 공유됩니다.
+      </p>
+      <input type="text" id="input-family-code" placeholder="예: 우리집행복77" class="w-full px-4 py-3 rounded-2xl bg-slate-50 border border-slate-300 font-extrabold text-center text-lg focus:outline-none focus:border-indigo-500" />
+      <div class="flex gap-2 pt-2">
+        <button onclick="window.closeModal('modal-sync')" class="flex-1 py-3 rounded-2xl bg-slate-100 font-bold text-slate-600">닫기</button>
+        <button onclick="window.saveFamilyCode()" class="flex-1 py-3 rounded-2xl bg-indigo-600 text-white font-extrabold">연결 및 동기화 시작</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 과제 커스텀 설정 모달 (이전 기록 불변 보존) -->
+  <div id="modal-settings" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xl font-black text-slate-800">⚙️ <span id="setting-child-name">이창현</span> 과제 설정</h3>
+        <button onclick="window.closeModal('modal-settings')" class="text-slate-400 hover:text-slate-600 text-xl font-bold">✕</button>
+      </div>
+      <p class="text-xs text-indigo-600 font-bold bg-indigo-50 p-3 rounded-xl">
+        💡 과제를 수정하더라도 어제까지의 과거 기록은 원래 이름 그대로 100% 보존되며, 수정한 오늘부터 새 과제가 적용됩니다.
+      </p>
+
+      <div class="space-y-2">
+        <label class="text-sm font-extrabold text-slate-700">매일 필수 과제 목록</label>
+        <div id="setting-tasks-list" class="space-y-2"></div>
+        <div class="flex gap-2 pt-1">
+          <input type="text" id="setting-new-task" placeholder="새 필수 과제 이름 입력" class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold" />
+          <button onclick="window.addSettingTask()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-extrabold">+ 추가</button>
+        </div>
+      </div>
+
+      <div class="space-y-2 pt-2 border-t border-slate-100">
+        <label class="text-sm font-extrabold text-slate-700">엄마과제 (국어·수학) 필수 요일 선택</label>
+        <div class="flex flex-wrap gap-1.5" id="setting-mom-days">
+          <button type="button" onclick="window.toggleSettingMomDay(0)" data-day="0" class="px-3 py-1.5 rounded-xl border text-xs font-extrabold">일</button>
+          <button type="button" onclick="window.toggleSettingMomDay(1)" data-day="1" class="px-3 py-1.5 rounded-xl border text-xs font-extrabold">월</button>
+          <button type="button" onclick="window.toggleSettingMomDay(2)" data-day="2" class="px-3 py-1.5 rounded-xl border text-xs font-extrabold">화</button>
+          <button type="button" onclick="window.toggleSettingMomDay(3)" data-day="3" class="px-3 py-1.5 rounded-xl border text-xs font-extrabold">수</button>
+          <button type="button" onclick="window.toggleSettingMomDay(4)" data-day="4" class="px-3 py-1.5 rounded-xl border text-xs font-extrabold">목</button>
+          <button type="button" onclick="window.toggleSettingMomDay(5)" data-day="5" class="px-3 py-1.5 rounded-xl border text-xs font-extrabold">금</button>
+          <button type="button" onclick="window.toggleSettingMomDay(6)" data-day="6" class="px-3 py-1.5 rounded-xl border text-xs font-extrabold">토</button>
+        </div>
+      </div>
+
+      <div class="flex gap-2 pt-3">
+        <button onclick="window.closeModal('modal-settings')" class="flex-1 py-3 rounded-2xl bg-slate-100 font-bold text-slate-600">취소</button>
+        <button onclick="window.saveSettings()" class="flex-1 py-3 rounded-2xl bg-indigo-600 text-white font-extrabold">설정 저장하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast-box" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 translate-y-4">
+    <div id="toast-msg" class="px-5 py-3 rounded-full bg-slate-900/90 text-white text-sm font-extrabold shadow-xl"></div>
+  </div>
+
+<script>
+(function() {
+  const STORAGE_KEY = 'FAMILY_GROWTH_PLANNER_MASTER_v4';
+  const DAYS_KR = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+
+  // 창현·동현 원래 지정된 기본 필수 과제 & 엄마과제 요일 세팅
+  const DEFAULT_CONFIGS = {
+    '이창현': {
+      requiredTasks: ['김국희과제', 'eie과제', '30분 책 읽기'],
+      momDays: [2, 4, 0] // 화, 목, 일
+    },
+    '이동현': {
+      requiredTasks: ['김국희 과제', '비비드 과제', '30분 책 읽기'],
+      momDays: [1, 4, 5] // 월, 목, 금
+    }
+  };
+
+  // 세련된 판타지 크리처 무한 생성 풀
+  const CREATURE_PREFIXES = ['아스트랄', '이클립스', '사파이어', '크림슨', '셀레스티얼', '미스릴', '오로라', '템페스트', '솔라리스', '루나틱'];
+  const CREATURE_SPECIES = [
+    { name: '나이트 드래곤', icon: '🐉', color: 0x4f46e5, fly: true },
+    { name: '썬더 피닉스', icon: '🦅', color: 0xf59e0b, fly: true },
+    { name: '크리스탈 울프', icon: '🐺', color: 0x06b6d4, fly: false },
+    { name: '에메랄드 그리폰', icon: '🦁', color: 0x10b981, fly: true },
+    { name: '스타라이트 유니콘', icon: '🦄', color: 0xec4899, fly: false },
+    { name: '아이스 레비아탄', icon: '🐋', color: 0x3b82f6, fly: true },
+    { name: '볼케이노 타이거', icon: '🐯', color: 0xef4444, fly: false },
+    { name: '실버 팔라딘 부엉이', icon: '🦉', color: 0x8b5cf6, fly: true }
+  ];
+
+  // 전역 상태
+  let appStore = {
+    familyCode: '',
+    configs: JSON.parse(JSON.stringify(DEFAULT_CONFIGS)),
+    records: { '이창현': {}, '이동현': {} },
+    game: {
+      '이창현': { stars: 0, exp: 0, level: 1, creatures: [] },
+      '이동현': { stars: 0, exp: 0, level: 1, creatures: [] }
+    }
+  };
+
+  let currentChild = '이창현';
+  let currentView = 'daily';
+  let currentDate = getTodayStr();
+  let calendarYear = new Date().getFullYear();
+  let calendarMonth = new Date().getMonth();
+  let statsPeriod = 'week';
+  let activeVillageZone = 0;
+  let mqttClient = null;
+  let saveDebounceTimer = null;
+
+  function getTodayStr() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function showToast(msg) {
+    const box = document.getElementById('toast-box');
+    const text = document.getElementById('toast-msg');
+    if (!box || !text) return;
+    text.textContent = msg;
+    box.classList.remove('opacity-0', 'translate-y-4');
+    clearTimeout(box._timer);
+    box._timer = setTimeout(() => {
+      box.classList.add('opacity-0', 'translate-y-4');
+    }, 2400);
+  }
+
+  // 로컬스토리지 우선 무손실 로드
+  function loadMasterStore() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          appStore.familyCode = parsed.familyCode || '';
+          if (parsed.configs) appStore.configs = parsed.configs;
+          if (parsed.records) appStore.records = parsed.records;
+          if (parsed.game) appStore.game = parsed.game;
+        }
+      }
+    } catch (e) {
+      console.error('Load error:', e);
+    }
+    ensureChildData('이창현');
+    ensureChildData('이동현');
+  }
+
+  function ensureChildData(child) {
+    if (!appStore.configs[child]) appStore.configs[child] = JSON.parse(JSON.stringify(DEFAULT_CONFIGS[child]));
+    if (!appStore.records[child]) appStore.records[child] = {};
+    if (!appStore.game[child]) appStore.game[child] = { stars: 0, exp: 0, level: 1, creatures: [] };
+    if (typeof appStore.game[child].stars !== 'number' || appStore.game[child].stars < 0) appStore.game[child].stars = 0;
+    if (!Array.isArray(appStore.game[child].creatures)) appStore.game[child].creatures = [];
+  }
+
+  function getDayRecord(child, dateStr) {
+    ensureChildData(child);
+    if (!appStore.records[child][dateStr]) {
+      // 이전 날짜에서 가장 최근 쪽수 자동 승계 (스마트 쪽수)
+      const prevPages = findPreviousPages(child, dateStr);
+      appStore.records[child][dateStr] = {
+        taskNames: [...appStore.configs[child].requiredTasks],
+        tasksDone: {},
+        momKor: { done: false, start: prevPages.korStart, end: '' },
+        momMath: { done: false, start: prevPages.mathStart, end: '' },
+        extraTasks: [],
+        momStamp: false,
+        reading: {
+          title: prevPages.bookTitle,
+          start: prevPages.bookStart,
+          end: '',
+          extraCount: 0,
+          quote: '',
+          thought: ''
+        },
+        diary: { weather: '☀️', mood: '😄', title: '', content: '' },
+        updatedAt: Date.now()
+      };
+    }
+    const rec = appStore.records[child][dateStr];
+    if (!rec.taskNames) rec.taskNames = [...appStore.configs[child].requiredTasks];
+    return rec;
+  }
+
+  function findPreviousPages(child, targetDate) {
+    const dates = Object.keys(appStore.records[child] || {}).filter(d => d < targetDate).sort().reverse();
+    let korStart = '', mathStart = '', bookTitle = '', bookStart = '';
+    for (const d of dates) {
+      const r = appStore.records[child][d];
+      if (!korStart && r.momKor && r.momKor.end) korStart = String(Number(r.momKor.end) + 1);
+      if (!mathStart && r.momMath && r.momMath.end) mathStart = String(Number(r.momMath.end) + 1);
+      if (!bookTitle && r.reading && r.reading.title) bookTitle = r.reading.title;
+      if (!bookStart && r.reading && r.reading.end) bookStart = String(Number(r.reading.end) + 1);
+      if (korStart && mathStart && bookTitle && bookStart) break;
+    }
+    return { korStart, mathStart, bookTitle, bookStart };
+  }
+
+  function saveStore(pushCloud = true) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appStore));
+    } catch (e) {
+      console.error('Save error:', e);
+    }
+    if (pushCloud && appStore.familyCode) {
+      clearTimeout(saveDebounceTimer);
+      saveDebounceTimer = setTimeout(() => {
+        pushRealtimeUpdate();
+      }, 250);
+    }
+  }
+
+  // 보상 별 & 경험치 지급
+  function addReward(child, starsDelta, expDelta) {
+    const g = appStore.game[child];
+    g.stars = Math.max(0, (g.stars || 0) + starsDelta);
+    g.exp = Math.max(0, (g.exp || 0) + expDelta);
+    while (g.exp >= 12) {
+      g.exp -= 12;
+      g.level = (g.level || 1) + 1;
+      showToast(`🎉 ${child} 파트너가 Lv.${g.level}로 진화했습니다!`);
+    }
+    updatePartnerBanner();
+  }
+
+  // MQTT 실시간 양방향 동기화
+  function connectRealtimeSync() {
+    const code = (appStore.familyCode || '').trim();
+    const dot = document.getElementById('sync-dot');
+    const label = document.getElementById('sync-label');
+    if (!code) {
+      if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400';
+      if (label) label.textContent = '가족 동기화 (클릭)';
+      return;
+    }
+    if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse';
+    if (label) label.textContent = `연결 중 (${code})`;
+
+    try {
+      if (mqttClient) {
+        mqttClient.end(true);
+      }
+      const topic = `family_study_planner_sync_v4/${encodeURIComponent(code)}`;
+      mqttClient = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+        clientId: 'planner_' + Math.random().toString(16).slice(2, 10),
+        clean: true,
+        reconnectPeriod: 3000
+      });
+
+      mqttClient.on('connect', () => {
+        if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+        if (label) label.textContent = `동기화 중 (${code})`;
+        mqttClient.subscribe(topic);
+        pushRealtimeUpdate();
+      });
+
+      mqttClient.on('message', (t, payload) => {
+        try {
+          const incoming = JSON.parse(payload.toString());
+          if (incoming && incoming.records) {
+            handleIncomingCloudData(incoming);
+          }
+        } catch (err) {}
+      });
+    } catch (e) {
+      if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+    }
+  }
+
+  function pushRealtimeUpdate() {
+    const code = (appStore.familyCode || '').trim();
+    if (!code || !mqttClient || !mqttClient.connected) return;
+    const topic = `family_study_planner_sync_v4/${encodeURIComponent(code)}`;
+    const packet = JSON.stringify({
+      configs: appStore.configs,
+      records: appStore.records,
+      game: appStore.game,
+      sentAt: Date.now()
+    });
+    mqttClient.publish(topic, packet, { retain: true, qos: 0 });
+  }
+
+  function handleIncomingCloudData(incoming) {
+    let changed = false;
+    ['이창현', '이동현'].forEach(child => {
+      if (incoming.records && incoming.records[child]) {
+        Object.keys(incoming.records[child]).forEach(dateKey => {
+          const rem = incoming.records[child][dateKey];
+          const loc = appStore.records[child][dateKey];
+          if (!loc || (rem.updatedAt && (!loc.updatedAt || rem.updatedAt > loc.updatedAt))) {
+            appStore.records[child][dateKey] = rem;
+            changed = true;
+          }
+        });
+      }
+      if (incoming.game && incoming.game[child]) {
+        const remG = incoming.game[child];
+        const locG = appStore.game[child];
+        if ((remG.creatures && remG.creatures.length > locG.creatures.length) ||
+            (remG.level > locG.level) ||
+            (remG.stars !== locG.stars && remG.stars > 0)) {
+          appStore.game[child] = remG;
+          changed = true;
+        }
+      }
+    });
+    if (changed) {
+      saveStore(false);
+      // 현재 입력 중인 포커스를 방해하지 않고 화면 갱신
+      const activeTag = document.activeElement ? document.activeElement.tagName : '';
+      if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA') {
+        renderAllViews();
+      } else {
+        updatePartnerBanner();
+      }
+    }
+  }
+
+  // 뷰 및 아이 전환
+  window.switchChild = function(child) {
+    currentChild = child;
+    document.getElementById('btn-child-창현').className = child === '이창현'
+      ? 'px-4 py-2 rounded-full text-sm font-extrabold flex items-center gap-1.5 bg-indigo-600 text-white shadow-sm whitespace-nowrap transition'
+      : 'px-4 py-2 rounded-full text-sm font-extrabold flex items-center gap-1.5 bg-slate-100 text-slate-600 hover:bg-slate-200 whitespace-nowrap transition';
+    document.getElementById('btn-child-동현').className = child === '이동현'
+      ? 'px-4 py-2 rounded-full text-sm font-extrabold flex items-center gap-1.5 bg-emerald-600 text-white shadow-sm whitespace-nowrap transition'
+      : 'px-4 py-2 rounded-full text-sm font-extrabold flex items-center gap-1.5 bg-slate-100 text-slate-600 hover:bg-slate-200 whitespace-nowrap transition';
+
+    if (currentView === 'compare' || currentView === 'village') {
+      window.switchView('daily');
+    } else {
+      renderAllViews();
+    }
+  };
+
+  window.switchView = function(view) {
+    currentView = view;
+    const views = ['daily', 'reading', 'diary', 'library', 'stats', 'calendar', 'village', 'compare'];
+    views.forEach(v => {
+      const el = document.getElementById('view-' + v);
+      if (el) el.classList.toggle('hidden', v !== view);
+      const nav = document.getElementById('nav-' + v);
+      if (nav) nav.classList.toggle('active', v === view);
+    });
+
+    const banner = document.getElementById('partner-banner');
+    if (banner) {
+      banner.classList.toggle('hidden', view === 'village' || view === 'compare');
+    }
+
+    renderAllViews();
+  };
+
+  function updatePartnerBanner() {
+    const g = appStore.game[currentChild];
+    const lv = g.level || 1;
+    const forms = [
+      { name: '사파이어 썬더알', icon: '💠' },
+      { name: '스파크 드레이크', icon: '⚡' },
+      { name: '아스트랄 라이트닝 룡', icon: '🐉' },
+      { name: '천공의 뇌신 드래곤', icon: '👑' }
+    ];
+    const form = forms[Math.min(forms.length - 1, Math.floor((lv - 1) / 2))];
+    document.getElementById('partner-avatar-box').textContent = form.icon;
+    document.getElementById('partner-level').textContent = `Lv.${lv}`;
+    document.getElementById('partner-name').textContent = form.name;
+    document.getElementById('partner-exp-bar').style.width = `${Math.min(100, ((g.exp || 0) / 12) * 100)}%`;
+    document.getElementById('partner-exp-text').textContent = `${g.exp || 0} / 12 EXP`;
+    document.getElementById('banner-stars').textContent = `${g.stars || 0} 개`;
+  }
+
+  // 날짜 조작
+  window.changeDate = function(delta) {
+    const d = new Date(currentDate);
+    d.setDate(d.getDate() + delta);
+    currentDate = d.toISOString().slice(0, 10);
+    renderAllViews();
+  };
+
+  window.onDateChange = function(val) {
+    if (val) {
+      currentDate = val;
+      renderAllViews();
+    }
+  };
+
+  // 매일 체크 렌더링
+  function renderDailyView() {
+    const rec = getDayRecord(currentChild, currentDate);
+    document.getElementById('current-date-input').value = currentDate;
+    const dayIdx = new Date(currentDate).getDay();
+    document.getElementById('current-day-badge').textContent = DAYS_KR[dayIdx];
+
+    // 필수 과제
+    const listEl = document.getElementById('required-tasks-list');
+    listEl.innerHTML = '';
+    let doneCount = 0;
+    rec.taskNames.forEach((taskName, idx) => {
+      const checked = !!rec.tasksDone[taskName];
+      if (checked) doneCount++;
+      const row = document.createElement('label');
+      row.className = `flex items-center justify-between p-3.5 rounded-2xl border cursor-pointer transition ${checked ? 'bg-indigo-50/70 border-indigo-200' : 'bg-slate-50/70 border-slate-200 hover:bg-slate-100/70'}`;
+      row.innerHTML = `
+        <div class="flex items-center gap-3">
+          <input type="checkbox" ${checked ? 'checked' : ''} onchange="window.toggleRequiredTask(${idx})" class="w-6 h-6 rounded-lg accent-indigo-600 cursor-pointer" />
+          <span class="text-base font-extrabold ${checked ? 'line-through text-indigo-700' : 'text-slate-800'}">${taskName}</span>
+        </div>
+        <span class="text-xs font-extrabold px-2.5 py-1 rounded-full ${checked ? 'bg-indigo-600 text-white' : 'bg-white text-slate-400 border border-slate-200'}">
+          ${checked ? '완료 ⭐+1' : '미완료'}
+        </span>
+      `;
+      listEl.appendChild(row);
+    });
+    document.getElementById('daily-progress-badge').textContent = `${doneCount} / ${rec.taskNames.length} 완료`;
+
+    // 엄마과제
+    const momDays = appStore.configs[currentChild].momDays || [];
+    const isRequiredDay = momDays.includes(dayIdx);
+    const dayNames = momDays.map(d => DAYS_KR[d][0]).join('·');
+    document.getElementById('mom-required-tag').textContent = isRequiredDay
+      ? `오늘은 필수 요일 (${dayNames})`
+      : `자율 보너스 요일 (필수: ${dayNames})`;
+    document.getElementById('mom-required-tag').className = isRequiredDay
+      ? 'px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-extrabold'
+      : 'px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold';
+
+    ['kor', 'math'].forEach(subj => {
+      const obj = subj === 'kor' ? rec.momKor : rec.momMath;
+      document.getElementById(`chk-mom-${subj}`).checked = !!obj.done;
+      document.getElementById(`page-mom-${subj}-start`).value = obj.start || '';
+      document.getElementById(`page-mom-${subj}-end`).value = obj.end || '';
+      const badge = document.getElementById(`badge-mom-${subj}`);
+      badge.textContent = obj.done ? (isRequiredDay ? '완료 ⭐+1' : '보너스 완료 ⭐+2') : '미완료';
+      badge.className = obj.done
+        ? 'text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-indigo-600 text-white'
+        : 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-500';
+    });
+
+    // 스스로 추가하는 일
+    const extraList = document.getElementById('extra-tasks-list');
+    extraList.innerHTML = '';
+    document.getElementById('extra-count-badge').textContent = `${rec.extraTasks.length} / 7개`;
+    rec.extraTasks.forEach((item, idx) => {
+      const div = document.createElement('div');
+      div.className = `flex items-center justify-between p-3 rounded-2xl border ${item.done ? 'bg-amber-50/70 border-amber-200' : 'bg-white border-slate-200'}`;
+      div.innerHTML = `
+        <label class="flex items-center gap-3 cursor-pointer flex-1">
+          <input type="checkbox" ${item.done ? 'checked' : ''} onchange="window.toggleExtraTask(${idx})" class="w-6 h-6 rounded-lg accent-amber-500 cursor-pointer" />
+          <span class="text-xs font-extrabold px-2 py-0.5 rounded-md ${item.cat === 'house' ? 'bg-emerald-100 text-emerald-700' : 'bg-sky-100 text-sky-700'}">
+            ${item.cat === 'house' ? '🧹 집안일' : '✏️ 공부'}
+          </span>
+          <span class="text-base font-bold ${item.done ? 'line-through text-amber-800' : 'text-slate-800'}">${item.text}</span>
+        </label>
+        <button onclick="window.removeExtraTask(${idx})" class="text-slate-400 hover:text-rose-500 px-2 font-bold">✕</button>
+      `;
+      extraList.appendChild(div);
+    });
+
+    // 엄마 칭찬 도장
+    const stampBtn = document.getElementById('btn-mom-stamp');
+    if (rec.momStamp) {
+      stampBtn.textContent = '👑 칭찬 도장 완료! (⭐+3)';
+      stampBtn.className = 'px-5 py-3 rounded-2xl font-black text-sm bg-amber-400 text-slate-900 shadow-md transition';
+    } else {
+      stampBtn.textContent = '💮 칭찬 도장 찍기';
+      stampBtn.className = 'px-5 py-3 rounded-2xl font-black text-sm bg-white border-2 border-amber-300 text-amber-700 hover:bg-amber-100 shadow-sm transition';
+    }
+  }
+
+  window.toggleRequiredTask = function(idx) {
+    const rec = getDayRecord(currentChild, currentDate);
+    const name = rec.taskNames[idx];
+    const next = !rec.tasksDone[name];
+    rec.tasksDone[name] = next;
+    rec.updatedAt = Date.now();
+    addReward(currentChild, next ? 1 : -1, next ? 2 : -2);
+    if (next) showToast(`⭐ '${name}' 완료! 별 1개 획득!`);
+    saveStore(true);
+    renderDailyView();
+  };
+
+  window.toggleMomTask = function(subj) {
+    const rec = getDayRecord(currentChild, currentDate);
+    const obj = subj === 'kor' ? rec.momKor : rec.momMath;
+    const next = !obj.done;
+    obj.done = next;
+    rec.updatedAt = Date.now();
+    const dayIdx = new Date(currentDate).getDay();
+    const isReq = (appStore.configs[currentChild].momDays || []).includes(dayIdx);
+    const stars = isReq ? 1 : 2;
+    addReward(currentChild, next ? stars : -stars, next ? 3 : -3);
+    if (next) showToast(isReq ? `⭐ 엄마과제 완료! 별 ${stars}개 획득!` : `🎉 자율 요일 보너스! 별 ${stars}개 획득!`);
+    saveStore(true);
+    renderDailyView();
+  };
+
+  window.updateMomPages = function(subj) {
+    const rec = getDayRecord(currentChild, currentDate);
+    const obj = subj === 'kor' ? rec.momKor : rec.momMath;
+    obj.start = document.getElementById(`page-mom-${subj}-start`).value;
+    obj.end = document.getElementById(`page-mom-${subj}-end`).value;
+    rec.updatedAt = Date.now();
+    saveStore(true);
+  };
+
+  window.addExtraTask = function() {
+    const rec = getDayRecord(currentChild, currentDate);
+    if (rec.extraTasks.length >= 7) {
+      showToast('⚠️ 스스로 추가하는 일은 하루 최대 7개까지 가능합니다.');
+      return;
+    }
+    const input = document.getElementById('extra-task-input');
+    const cat = document.getElementById('extra-category-select').value;
+    const text = input.value.trim();
+    if (!text) return;
+    rec.extraTasks.push({ cat, text, done: false });
+    rec.updatedAt = Date.now();
+    input.value = '';
+    saveStore(true);
+    renderDailyView();
+  };
+
+  window.toggleExtraTask = function(idx) {
+    const rec = getDayRecord(currentChild, currentDate);
+    const item = rec.extraTasks[idx];
+    item.done = !item.done;
+    rec.updatedAt = Date.now();
+    addReward(currentChild, item.done ? 1 : -1, item.done ? 2 : -2);
+    if (item.done) showToast('🌟 스스로 한 일 실천! 보너스 별 +1!');
+    saveStore(true);
+    renderDailyView();
+  };
+
+  window.removeExtraTask = function(idx) {
+    const rec = getDayRecord(currentChild, currentDate);
+    if (rec.extraTasks[idx].done) addReward(currentChild, -1, -2);
+    rec.extraTasks.splice(idx, 1);
+    rec.updatedAt = Date.now();
+    saveStore(true);
+    renderDailyView();
+  };
+
+  window.toggleMomStamp = function() {
+    const rec = getDayRecord(currentChild, currentDate);
+    rec.momStamp = !rec.momStamp;
+    rec.updatedAt = Date.now();
+    addReward(currentChild, rec.momStamp ? 3 : -3, rec.momStamp ? 5 : -5);
+    if (rec.momStamp) showToast('👑 엄마 칭찬 도장! 보너스 별 +3개!');
+    saveStore(true);
+    renderDailyView();
+  };
+
+  // 한글 맞춤법 & 띄어쓰기 간이 검사기
+  function checkKoreanSpelling(text) {
+    if (!text || !text.trim()) return '';
+    const rules = [
+      { wrong: /되요/g, fix: '돼요' },
+      { wrong: /안되/g, fix: '안 돼' },
+      { wrong: /않되/g, fix: '안 돼' },
+      { wrong: /할께/g, fix: '할게' },
+      { wrong: /갈께/g, fix: '갈게' },
+      { wrong: /어떻해/g, fix: '어떡해' },
+      { wrong: /몇일/g, fix: '며칠' },
+      { wrong: /금세/g, fix: '금세' },
+      { wrong: /금새/g, fix: '금세' },
+      { wrong: /([가-힣])수있다/g, fix: '$1 수 있다' },
+      { wrong: /([가-힣])수없다/g, fix: '$1 수 없다' },
+      { wrong: /([가-힣])것같다/g, fix: '$1 것 같다' }
+    ];
+    let issues = [];
+    rules.forEach(r => {
+      const m = text.match(r.wrong);
+      if (m) {
+        issues.push(`<span class="spell-error">${m[0]}</span> ➔ <strong>${r.fix}</strong>`);
+      }
+    });
+    return issues.length > 0 ? `🔍 맞춤법 제안: ${issues.join(' / ')}` : '✅ 바른 맞춤법입니다!';
+  }
+
+  // 독서 뷰 렌더링 및 저장
+  function renderReadingView() {
+    const rec = getDayRecord(currentChild, currentDate);
+    const r = rec.reading;
+    document.getElementById('read-book-title').value = r.title || '';
+    document.getElementById('read-page-start').value = r.start || '';
+    document.getElementById('read-page-end').value = r.end || '';
+    document.getElementById('read-quote').value = r.quote || '';
+    document.getElementById('read-thought').value = r.thought || '';
+    const extra = r.extraCount || 0;
+    document.getElementById('reading-bonus-badge').textContent = `추가 독서: ${extra}회 (총 ${30 + extra * 30}분)`;
+    document.getElementById('spellcheck-read-quote').innerHTML = checkKoreanSpelling(r.quote);
+    document.getElementById('spellcheck-read-thought').innerHTML = checkKoreanSpelling(r.thought);
+  }
+
+  window.saveReadingInput = function() {
+    const rec = getDayRecord(currentChild, currentDate);
+    rec.reading.title = document.getElementById('read-book-title').value;
+    rec.reading.start = document.getElementById('read-page-start').value;
+    rec.reading.end = document.getElementById('read-page-end').value;
+    rec.reading.quote = document.getElementById('read-quote').value;
+    rec.reading.thought = document.getElementById('read-thought').value;
+    rec.updatedAt = Date.now();
+    document.getElementById('spellcheck-read-quote').innerHTML = checkKoreanSpelling(rec.reading.quote);
+    document.getElementById('spellcheck-read-thought').innerHTML = checkKoreanSpelling(rec.reading.thought);
+    saveStore(true);
+  };
+
+  window.addExtraReadingTime = function() {
+    const rec = getDayRecord(currentChild, currentDate);
+    rec.reading.extraCount = (rec.reading.extraCount || 0) + 1;
+    rec.updatedAt = Date.now();
+    addReward(currentChild, 1, 2);
+    showToast('📖 +30분 추가 독서 완료! 보너스 별 +1!');
+    saveStore(true);
+    renderReadingView();
+  };
+
+  // 일기 뷰 렌더링 및 저장
+  function renderDiaryView() {
+    const rec = getDayRecord(currentChild, currentDate);
+    const d = rec.diary;
+    document.getElementById('diary-title').value = d.title || '';
+    document.getElementById('diary-content').value = d.content || '';
+    document.getElementById('spellcheck-diary-content').innerHTML = checkKoreanSpelling(d.content);
+
+    document.querySelectorAll('#diary-weather-picker button').forEach(btn => {
+      btn.className = btn.dataset.val === d.weather
+        ? 'w-9 h-9 rounded-xl text-lg bg-white shadow-sm ring-2 ring-indigo-400'
+        : 'w-9 h-9 rounded-xl text-lg hover:bg-white transition';
+    });
+    document.querySelectorAll('#diary-mood-picker button').forEach(btn => {
+      btn.className = btn.dataset.val === d.mood
+        ? 'w-9 h-9 rounded-xl text-lg bg-white shadow-sm ring-2 ring-amber-400'
+        : 'w-9 h-9 rounded-xl text-lg hover:bg-white transition';
+    });
+  }
+
+  window.setDiaryMeta = function(key, val) {
+    const rec = getDayRecord(currentChild, currentDate);
+    rec.diary[key] = val;
+    rec.updatedAt = Date.now();
+    saveStore(true);
+    renderDiaryView();
+  };
+
+  window.saveDiaryInput = function() {
+    const rec = getDayRecord(currentChild, currentDate);
+    rec.diary.title = document.getElementById('diary-title').value;
+    rec.diary.content = document.getElementById('diary-content').value;
+    rec.updatedAt = Date.now();
+    document.getElementById('spellcheck-diary-content').innerHTML = checkKoreanSpelling(rec.diary.content);
+    saveStore(true);
+  };
+
+  // 서재 / 독서통계 뷰
+  function renderLibraryView() {
+    const allDates = Object.keys(appStore.records[currentChild] || {}).sort().reverse();
+    const now = new Date();
+    const monthPrefix = getTodayStr().slice(0, 7);
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(now.getDate() - 6);
+    const weekStartStr = sevenDaysAgo.toISOString().slice(0, 10);
+
+    let todayPages = 0, todayMins = 0;
+    let weekPages = 0, weekMins = 0;
+    let monthPages = 0, monthMins = 0;
+    const booksMap = {};
+
+    allDates.forEach(d => {
+      const r = appStore.records[currentChild][d];
+      if (!r || !r.reading) return;
+      const rd = r.reading;
+      const s = Number(rd.start) || 0;
+      const e = Number(rd.end) || 0;
+      const pages = e >= s && e > 0 ? (e - s + 1) : 0;
+      const hasRead = !!(rd.title || pages > 0 || r.tasksDone['30분 책 읽기'] || rd.extraCount > 0);
+      const mins = hasRead ? (30 + (rd.extraCount || 0) * 30) : 0;
+
+      if (d === getTodayStr()) { todayPages += pages; todayMins += mins; }
+      if (d >= weekStartStr) { weekPages += pages; weekMins += mins; }
+      if (d.startsWith(monthPrefix)) { monthPages += pages; monthMins += mins; }
+
+      if (rd.title && rd.title.trim()) {
+        const t = rd.title.trim();
+        if (!booksMap[t]) booksMap[t] = { title: t, lastDate: d, pages: 0, quote: rd.quote || '' };
+        booksMap[t].pages += pages;
+        if (rd.quote) booksMap[t].quote = rd.quote;
+      }
+    });
+
+    document.getElementById('stat-read-today').textContent = `${todayPages}쪽 · ${todayMins}분`;
+    document.getElementById('stat-read-week').textContent = `${weekPages}쪽 · ${weekMins}분`;
+    const h = Math.floor(monthMins / 60);
+    const m = monthMins % 60;
+    document.getElementById('stat-read-month').textContent = `${monthPages}쪽 · ${h}시간 ${m}분`;
+
+    const grid = document.getElementById('library-books-grid');
+    const books = Object.values(booksMap);
+    if (books.length === 0) {
+      grid.innerHTML = `<div class="col-span-full text-center py-8 text-slate-400 font-bold">아직 서재에 등록된 책이 없습니다. 독서 탭에서 책 제목을 적어보세요!</div>`;
+      return;
+    }
+    grid.innerHTML = books.map(b => `
+      <div class="p-4 rounded-2xl bg-gradient-to-br from-indigo-50/60 to-white border border-indigo-100 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-2xl">📘</span>
+          <span class="text-xs font-bold text-slate-400">${b.lastDate}</span>
+        </div>
+        <h4 class="font-black text-slate-800 text-base line-clamp-1">${b.title}</h4>
+        <div class="text-xs font-extrabold text-indigo-600">누적 ${b.pages}쪽 읽음</div>
+        ${b.quote ? `<p class="text-xs text-slate-500 italic bg-white p-2 rounded-xl border border-slate-100">"${b.quote}"</p>` : ''}
+      </div>
+    `).join('');
+  }
+
+  // 주별 / 월말 학습 통계 뷰
+  window.setStatsPeriod = function(p) {
+    statsPeriod = p;
+    document.getElementById('btn-stats-week').className = p === 'week'
+      ? 'px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs sm:text-sm font-extrabold'
+      : 'px-4 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs sm:text-sm font-extrabold';
+    document.getElementById('btn-stats-month').className = p === 'month'
+      ? 'px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs sm:text-sm font-extrabold'
+      : 'px-4 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs sm:text-sm font-extrabold';
+    renderStatsView();
+  };
+
+  function renderStatsView() {
+    const allDates = Object.keys(appStore.records[currentChild] || {}).sort().reverse();
+    const monthPrefix = getTodayStr().slice(0, 7);
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(new Date().getDate() - 6);
+    const weekStartStr = sevenDaysAgo.toISOString().slice(0, 10);
+
+    const targetDates = allDates.filter(d => statsPeriod === 'week' ? d >= weekStartStr : d.startsWith(monthPrefix));
+
+    let totalReq = 0, doneReq = 0, momPages = 0, extraDone = 0, stamps = 0;
+    const timelineEl = document.getElementById('study-timeline-list');
+    timelineEl.innerHTML = '';
+
+    targetDates.forEach(d => {
+      const r = appStore.records[currentChild][d];
+      const reqCount = (r.taskNames || []).length;
+      const dCount = (r.taskNames || []).filter(n => r.tasksDone[n]).length;
+      totalReq += reqCount;
+      doneReq += dCount;
+
+      const kP = (Number(r.momKor?.end) >= Number(r.momKor?.start) && Number(r.momKor?.end) > 0) ? (Number(r.momKor.end) - Number(r.momKor.start) + 1) : 0;
+      const mP = (Number(r.momMath?.end) >= Number(r.momMath?.start) && Number(r.momMath?.end) > 0) ? (Number(r.momMath.end) - Number(r.momMath.start) + 1) : 0;
+      momPages += (kP + mP);
+
+      const ex = (r.extraTasks || []).filter(x => x.done).length;
+      extraDone += ex;
+      if (r.momStamp) stamps++;
+
+      const card = document.createElement('div');
+      card.className = 'p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-center justify-between gap-2';
+      card.innerHTML = `
+        <div>
+          <span class="font-black text-slate-800 text-sm">${d}</span>
+          <span class="ml-2 text-xs font-bold text-indigo-600">필수 ${dCount}/${reqCount}</span>
+          ${r.momKor?.done ? `<span class="ml-1.5 text-xs bg-white px-2 py-0.5 rounded-md border">국어 ${kP}쪽</span>` : ''}
+          ${r.momMath?.done ? `<span class="ml-1 text-xs bg-white px-2 py-0.5 rounded-md border">수학 ${mP}쪽</span>` : ''}
+        </div>
+        <div class="text-xs font-extrabold text-slate-500">
+          스스로 실천 ${ex}개 ${r.momStamp ? '· 👑 칭찬도장' : ''}
+        </div>
+      `;
+      timelineEl.appendChild(card);
+    });
+
+    const rate = totalReq > 0 ? Math.round((doneReq / totalReq) * 100) : 0;
+    document.getElementById('study-stat-rate').textContent = `${rate}%`;
+    document.getElementById('study-stat-mom').textContent = `${momPages}쪽`;
+    document.getElementById('study-stat-extra').textContent = `${extraDone}개`;
+    document.getElementById('study-stat-stamps').textContent = `${stamps}회`;
+
+    if (targetDates.length === 0) {
+      timelineEl.innerHTML = `<div class="text-center py-6 text-slate-400 font-bold">해당 기간에 기록된 학습 내역이 없습니다.</div>`;
+    }
+  }
+
+  // 전체 달력 뷰
+  window.changeCalendarMonth = function(delta) {
+    calendarMonth += delta;
+    if (calendarMonth < 0) { calendarMonth = 11; calendarYear--; }
+    if (calendarMonth > 11) { calendarMonth = 0; calendarYear++; }
+    renderCalendarView();
+  };
+
+  function renderCalendarView() {
+    document.getElementById('calendar-month-title').textContent = `${calendarYear}년 ${calendarMonth + 1}월`;
+    const grid = document.getElementById('calendar-days-grid');
+    grid.innerHTML = '';
+
+    const firstDay = new Date(calendarYear, calendarMonth, 1).getDay();
+    const lastDate = new Date(calendarYear, calendarMonth + 1, 0).getDate();
+
+    for (let i = 0; i < firstDay; i++) {
+      grid.appendChild(document.createElement('div'));
+    }
+
+    for (let day = 1; day <= lastDate; day++) {
+      const dateStr = `${calendarYear}-${String(calendarMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const r = appStore.records[currentChild][dateStr];
+      const doneCnt = r ? (r.taskNames || []).filter(n => r.tasksDone[n]).length : 0;
+      const hasDiary = r && r.diary && (r.diary.title || r.diary.content);
+      const hasRead = r && r.reading && r.reading.title;
+
+      const btn = document.createElement('button');
+      btn.onclick = () => {
+        currentDate = dateStr;
+        window.switchView('daily');
+      };
+      btn.className = `p-2 rounded-2xl border text-left min-h-[68px] flex flex-col justify-between transition ${dateStr === currentDate ? 'border-indigo-500 bg-indigo-50/70' : 'border-slate-200 bg-white hover:bg-slate-50'}`;
+      btn.innerHTML = `
+        <span class="text-xs font-black ${dateStr === getTodayStr() ? 'text-indigo-600' : 'text-slate-700'}">${day}</span>
+        <div class="flex flex-wrap gap-0.5 text-[11px]">
+          ${doneCnt > 0 ? `<span class="px-1 rounded bg-emerald-100 text-emerald-700 font-bold">⭐${doneCnt}</span>` : ''}
+          ${hasRead ? `<span>📖</span>` : ''}
+          ${hasDiary ? `<span>✏️</span>` : ''}
+          ${r && r.momStamp ? `<span>👑</span>` : ''}
+        </div>
+      `;
+      grid.appendChild(btn);
+    }
+  }
+
+  // 형제 모아보기 뷰
+  function renderCompareView() {
+    const grid = document.getElementById('compare-grid');
+    grid.innerHTML = ['이창현', '이동현'].map(child => {
+      const rec = getDayRecord(child, currentDate);
+      const g = appStore.game[child];
+      const done = rec.taskNames.filter(n => rec.tasksDone[n]).length;
+      return `
+        <div class="p-5 rounded-3xl border border-slate-200 bg-slate-50/60 space-y-4">
+          <div class="flex items-center justify-between">
+            <h4 class="text-lg font-black text-slate-800">${child === '이창현' ? '👦 이창현' : '🧒 이동현'}</h4>
+            <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-black">보유 별 ${g.stars}개 · Lv.${g.level}</span>
+          </div>
+          <div class="space-y-1.5 text-sm">
+            <div class="flex justify-between font-bold text-slate-600">
+              <span>오늘 필수 과제 (${currentDate})</span>
+              <span class="text-indigo-600 font-black">${done} / ${rec.taskNames.length} 완료</span>
+            </div>
+            <div class="flex justify-between font-bold text-slate-600">
+              <span>엄마국어 / 엄마수학</span>
+              <span>${rec.momKor.done ? '국어✅' : '국어⬜'} · ${rec.momMath.done ? '수학✅' : '수학⬜'}</span>
+            </div>
+            <div class="flex justify-between font-bold text-slate-600">
+              <span>오늘 읽은 책</span>
+              <span class="text-emerald-700 truncate max-w-[180px]">${rec.reading.title || '기록 전'}</span>
+            </div>
+          </div>
+          <button onclick="window.switchChild('${child}')" class="w-full py-2.5 rounded-2xl bg-white border border-slate-300 hover:bg-indigo-50 text-indigo-700 font-extrabold text-sm">
+            ${child} 플래너로 이동 ➔
+          </button>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // 크리처 소환 (7별)
+  window.summonNewCreature = function() {
+    const g = appStore.game[currentChild];
+    if ((g.stars || 0) < 7) {
+      showToast(`⭐ 별이 부족합니다! (현재 ${g.stars || 0}개 / 7별 필요)`);
+      return;
+    }
+    g.stars -= 7;
+    const prefix = CREATURE_PREFIXES[Math.floor(Math.random() * CREATURE_PREFIXES.length)];
+    const sp = CREATURE_SPECIES[Math.floor(Math.random() * CREATURE_SPECIES.length)];
+    const newCreature = {
+      id: 'c_' + Date.now(),
+      name: `${prefix} ${sp.name}`,
+      icon: sp.icon,
+      color: sp.color,
+      fly: sp.fly,
+      zone: activeVillageZone
+    };
+    g.creatures.push(newCreature);
+    saveStore(true);
+    updatePartnerBanner();
+    renderVillageView();
+    showToast(`🎉 축하합니다! [${newCreature.name}] 수호신이 깨어났습니다!`);
+  };
+
+  window.switchVillageZone = function(zoneIdx) {
+    activeVillageZone = zoneIdx;
+    const colors = ['bg-emerald-600', 'bg-cyan-600', 'bg-indigo-600', 'bg-rose-600'];
+    for (let i = 0; i < 4; i++) {
+      const btn = document.getElementById(`zone-btn-${i}`);
+      if (btn) {
+        btn.className = i === zoneIdx
+          ? `px-3.5 py-1.5 rounded-xl ${colors[i]} text-white text-xs sm:text-sm font-extrabold whitespace-nowrap`
+          : 'px-3.5 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-600 text-xs sm:text-sm font-extrabold whitespace-nowrap';
+      }
+    }
+    renderVillageView();
+  };
+
+  window.moveCreatureZone = function(creatureId, newZone) {
+    const g = appStore.game[currentChild];
+    const target = g.creatures.find(c => c.id === creatureId);
+    if (target) {
+      target.zone = Number(newZone);
+      saveStore(true);
+      renderVillageView();
+      showToast(`🚚 ${target.name}이(가) 새 구역으로 이사했습니다!`);
+    }
+  };
+
+  // 3D 메타버스 마을 렌더러 (Three.js 안전 방어 탑재)
+  let threeState = null;
+
+  function renderVillageView() {
+    const g = appStore.game[currentChild];
+    const allCreatures = g.creatures || [];
+    document.getElementById('creature-total-badge').textContent = `보유 ${allCreatures.length}마리`;
+
+    // 도감 렌더링
+    const dexGrid = document.getElementById('creature-dex-grid');
+    if (allCreatures.length === 0) {
+      dexGrid.innerHTML = `<div class="col-span-full text-center py-6 text-slate-400 font-bold">아직 소환한 수호신이 없습니다. 과제와 독서로 별 7개를 모아보세요!</div>`;
+    } else {
+      dexGrid.innerHTML = allCreatures.map(c => `
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span class="text-3xl">${c.icon}</span>
+            <div>
+              <div class="font-black text-slate-800 text-sm">${c.name}</div>
+              <div class="text-xs text-slate-500 font-bold">${c.fly ? '천공 비행형' : '대지 수호형'}</div>
+            </div>
+          </div>
+          <select onchange="window.moveCreatureZone('${c.id}', this.value)" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-extrabold text-indigo-700">
+            <option value="0" ${(c.zone || 0) === 0 ? 'selected' : ''}>🌿 1구역 초원</option>
+            <option value="1" ${c.zone === 1 ? 'selected' : ''}>🌊 2구역 호수</option>
+            <option value="2" ${c.zone === 2 ? 'selected' : ''}>☁️ 3구역 신전</option>
+            <option value="3" ${c.zone === 3 ? 'selected' : ''}>🌋 4구역 화산</option>
+          </select>
+        </div>
+      `).join('');
+    }
+
+    const zoneCreatures = allCreatures.filter(c => (c.zone || 0) === activeVillageZone);
+    document.getElementById('village-empty-sign').classList.toggle('hidden', zoneCreatures.length > 0);
+
+    setTimeout(() => initThreeMetaverse(zoneCreatures), 50);
+  }
+
+  function initThreeMetaverse(zoneCreatures) {
+    const container = document.getElementById('three-village-container');
+    if (!container || typeof THREE === 'undefined') return;
+
+    const width = container.clientWidth || 600;
+    const height = container.clientHeight || 360;
+
+    if (threeState && threeState.animId) {
+      cancelAnimationFrame(threeState.animId);
+    }
+    const oldCanvas = container.querySelector('canvas');
+    if (oldCanvas) oldCanvas.remove();
+
+    try {
+      const scene = new THREE.Scene();
+      const zoneThemes = [
+        { sky: 0xbae6fd, ground: 0x86efac, tower: 0x6366f1 }, // 0: 초원
+        { sky: 0xa5f3fc, ground: 0x38bdf8, tower: 0x0284c7 }, // 1: 호수
+        { sky: 0xe0e7ff, ground: 0xf8fafc, tower: 0x8b5cf6 }, // 2: 구름신전
+        { sky: 0xfed7aa, ground: 0x9a3412, tower: 0xf97316 }  // 3: 화산요새
+      ];
+      const theme = zoneThemes[activeVillageZone] || zoneThemes[0];
+      scene.background = new THREE.Color(theme.sky);
+
+      const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+      camera.position.set(0, 8, 15);
+      camera.lookAt(0, 1, 0);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      container.appendChild(renderer.domElement);
+
+      // 조명
+      const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1.1);
+      scene.add(hemi);
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+      dirLight.position.set(8, 15, 10);
+      scene.add(dirLight);
+
+      // 원형 섬 바닥
+      const islandGeo = new THREE.CylinderGeometry(8.5, 7.5, 1.2, 32);
+      const islandMat = new THREE.MeshStandardMaterial({ color: theme.ground, roughness: 0.8 });
+      const island = new THREE.Mesh(islandGeo, islandMat);
+      island.position.y = -0.6;
+      scene.add(island);
+
+      // 중앙 크리스탈 타워
+      const crystalGeo = new THREE.OctahedronGeometry(0.9, 0);
+      const crystalMat = new THREE.MeshStandardMaterial({ color: theme.tower, emissive: theme.tower, emissiveIntensity: 0.3 });
+      const crystal = new THREE.Mesh(crystalGeo, crystalMat);
+      crystal.position.y = 2.2;
+      scene.add(crystal);
+
+      // 주변 장식 나무
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2;
+        const treeGroup = new THREE.Group();
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 1, 8), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+        trunk.position.y = 0.5;
+        const crown = new THREE.Mesh(new THREE.ConeGeometry(0.8, 1.8, 8), new THREE.MeshStandardMaterial({ color: activeVillageZone === 3 ? 0xea580c : 0x16a34a }));
+        crown.position.y = 1.6;
+        treeGroup.add(trunk, crown);
+        treeGroup.position.set(Math.cos(ang) * 6.4, 0, Math.sin(ang) * 6.4);
+        scene.add(treeGroup);
+      }
+
+      // 3D 크리처 생성 (카드 박스 없이 입체 본체 + 바닥 그림자)
+      const actors = zoneCreatures.map((c, idx) => {
+        const group = new THREE.Group();
+        const bodyMat = new THREE.MeshStandardMaterial({ color: c.color || 0x4f46e5, roughness: 0.35, metalness: 0.2 });
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.65, 20, 20), bodyMat);
+        body.position.y = 0.8;
+        group.add(body);
+
+        // 눈 & 뿔 장식
+        const eyeGeo = new THREE.SphereGeometry(0.1, 8, 8);
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+        eyeL.position.set(-0.22, 0.95, 0.55);
+        const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+        eyeR.position.set(0.22, 0.95, 0.55);
+        group.add(eyeL, eyeR);
+
+        if (c.fly) {
+          const wingGeo = new THREE.BoxGeometry(1.8, 0.1, 0.5);
+          const wing = new THREE.Mesh(wingGeo, bodyMat);
+          wing.position.set(0, 1.0, -0.1);
+          group.add(wing);
+        }
+
+        // 바닥 입체 그림자
+        const shadowGeo = new THREE.CircleGeometry(0.6, 16);
+        const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22 });
+        const shadow = new THREE.Mesh(shadowGeo, shadowMat);
+        shadow.rotation.x = -Math.PI / 2;
+        shadow.position.y = 0.02;
+        group.add(shadow);
+
+        const startAngle = (idx / Math.max(1, zoneCreatures.length)) * Math.PI * 2;
+        group.position.set(Math.cos(startAngle) * 3.2, 0, Math.sin(startAngle) * 3.2);
+        scene.add(group);
+
+        return {
+          data: c,
+          mesh: group,
+          body,
+          shadow,
+          angle: startAngle,
+          speed: 0.008 + (idx % 3) * 0.004,
+          radius: 2.5 + (idx % 3) * 1.3,
+          phase: idx * 1.4,
+          jumpBoost: 0
+        };
+      });
+
+      // 카메라 360도 드래그 회전
+      let camAngle = 0;
+      let isDragging = false;
+      let prevX = 0;
+      renderer.domElement.addEventListener('pointerdown', e => {
+        isDragging = true;
+        prevX = e.clientX;
+        // 터치 시 가까운 크리처 점프 반응
+        if (actors.length > 0) {
+          const pick = actors[Math.floor(Math.random() * actors.length)];
+          pick.jumpBoost = 1.5;
+          triggerVillageChat(pick.data, `${currentChild}아! 오늘도 정말 멋지게 해내고 있어! 응원해! 💖`);
+        }
+      });
+      window.addEventListener('pointermove', e => {
+        if (!isDragging) return;
+        camAngle -= (e.clientX - prevX) * 0.01;
+        prevX = e.clientX;
+      });
+      window.addEventListener('pointerup', () => { isDragging = false; });
+
+      // 단독 순차 말풍선 시스템 (겹침 방지)
+      const chatOverlay = document.getElementById('village-chat-overlay');
+      function triggerVillageChat(creature, customMsg) {
+        if (!chatOverlay || !creature) return;
+        const lines = [
+          '오늘도 책 읽고 별 모으느라 정말 고생 많았어!',
+          '우리 같이 마을 한 바퀴 산책할까?',
+          '내일도 힘차게 미션을 클리어해 보자! 파이팅!',
+          '여기 구역 공기가 정말 상쾌하고 기분 좋아!'
+        ];
+        document.getElementById('village-chat-icon').textContent = creature.icon;
+        document.getElementById('village-chat-speaker').textContent = creature.name;
+        document.getElementById('village-chat-text').textContent = customMsg || lines[Math.floor(Math.random() * lines.length)];
+        chatOverlay.classList.remove('hidden');
+        clearTimeout(chatOverlay._hideTimer);
+        chatOverlay._hideTimer = setTimeout(() => {
+          chatOverlay.classList.add('hidden');
+        }, 3800);
+      }
+
+      if (actors.length > 0) {
+        triggerVillageChat(actors[0].data);
+      } else if (chatOverlay) {
+        chatOverlay.classList.add('hidden');
+      }
+
+      let frame = 0;
+      function animate() {
+        threeState.animId = requestAnimationFrame(animate);
+        frame++;
+        crystal.rotation.y += 0.02;
+        crystal.position.y = 2.2 + Math.sin(frame * 0.04) * 0.2;
+
+        camera.position.x = Math.sin(camAngle) * 15;
+        camera.position.z = Math.cos(camAngle) * 15;
+        camera.lookAt(0, 1, 0);
+
+        actors.forEach(a => {
+          a.angle += a.speed;
+          const nx = Math.cos(a.angle) * a.radius;
+          const nz = Math.sin(a.angle) * a.radius;
+          a.mesh.lookAt(nx, a.mesh.position.y, nz);
+          a.mesh.position.x = nx;
+          a.mesh.position.z = nz;
+
+          const baseH = a.data.fly ? 1.4 : 0.8;
+          const bounce = Math.abs(Math.sin(frame * 0.08 + a.phase)) * (a.data.fly ? 0.35 : 0.45);
+          if (a.jumpBoost > 0) a.jumpBoost = Math.max(0, a.jumpBoost - 0.05);
+          a.body.position.y = baseH + bounce + a.jumpBoost;
+          const sScale = Math.max(0.5, 1 - (bounce + a.jumpBoost) * 0.25);
+          a.shadow.scale.set(sScale, sScale, 1);
+        });
+
+        // 주기적으로 한 마리씩만 말풍선 대화
+        if (actors.length > 0 && frame % 320 === 0) {
+          const speaker = actors[Math.floor(Math.random() * actors.length)];
+          triggerVillageChat(speaker.data);
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      threeState = { animId: null };
+      animate();
+    } catch (err) {
+      console.warn('3D fallback:', err);
+    }
+  }
+
+  // 설정 모달 (과제 수정 시 과거 기록은 보존)
+  let tempSettingTasks = [];
+  let tempSettingMomDays = [];
+
+  window.openSettingsModal = function() {
+    document.getElementById('setting-child-name').textContent = currentChild;
+    tempSettingTasks = [...appStore.configs[currentChild].requiredTasks];
+    tempSettingMomDays = [...appStore.configs[currentChild].momDays];
+    renderSettingsModal();
+    document.getElementById('modal-settings').classList.remove('hidden');
+  };
+
+  function renderSettingsModal() {
+    const list = document.getElementById('setting-tasks-list');
+    list.innerHTML = tempSettingTasks.map((t, idx) => `
+      <div class="flex items-center justify-between px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200">
+        <span class="font-bold text-sm text-slate-800">${t}</span>
+        <button onclick="window.removeSettingTask(${idx})" class="text-rose-500 font-bold text-sm">삭제</button>
+      </div>
+    `).join('');
+
+    document.querySelectorAll('#setting-mom-days button').forEach(btn => {
+      const d = Number(btn.dataset.day);
+      const active = tempSettingMomDays.includes(d);
+      btn.className = active
+        ? 'px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-extrabold'
+        : 'px-3 py-1.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-extrabold';
+    });
+  }
+
+  window.addSettingTask = function() {
+    const inp = document.getElementById('setting-new-task');
+    const val = inp.value.trim();
+    if (!val) return;
+    tempSettingTasks.push(val);
+    inp.value = '';
+    renderSettingsModal();
+  };
+
+  window.removeSettingTask = function(idx) {
+    tempSettingTasks.splice(idx, 1);
+    renderSettingsModal();
+  };
+
+  window.toggleSettingMomDay = function(day) {
+    if (tempSettingMomDays.includes(day)) {
+      tempSettingMomDays = tempSettingMomDays.filter(d => d !== day);
+    } else {
+      tempSettingMomDays.push(day);
+    }
+    renderSettingsModal();
+  };
+
+  window.saveSettings = function() {
+    appStore.configs[currentChild].requiredTasks = [...tempSettingTasks];
+    appStore.configs[currentChild].momDays = [...tempSettingMomDays];
+    // 오늘 날짜의 과제 목록만 새 설정으로 업데이트 (이전 날짜 기록은 그대로 보존)
+    const todayRec = getDayRecord(currentChild, currentDate);
+    todayRec.taskNames = [...tempSettingTasks];
+    todayRec.updatedAt = Date.now();
+    saveStore(true);
+    window.closeModal('modal-settings');
+    renderAllViews();
+    showToast(`✅ ${currentChild}의 새 과제 설정이 저장되었습니다!`);
+  };
+
+  // 동기화 모달 & 백업/복원
+  window.openSyncModal = function() {
+    document.getElementById('input-family-code').value = appStore.familyCode || '';
+    document.getElementById('modal-sync').classList.remove('hidden');
+  };
+
+  window.saveFamilyCode = function() {
+    appStore.familyCode = document.getElementById('input-family-code').value.trim();
+    saveStore(false);
+    connectRealtimeSync();
+    window.closeModal('modal-sync');
+    showToast('🌐 가족 실시간 동기화가 연결되었습니다!');
+  };
+
+  window.closeModal = function(id) {
+    document.getElementById(id).classList.add('hidden');
+  };
+
+  window.exportBackup = function() {
+    const dataStr = JSON.stringify(appStore, null, 2);
+    const blob = new Blob([dataStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `학습플래너_기록백업_${getTodayStr()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('💾 백업 파일이 다운로드되었습니다!');
+  };
+
+  window.importBackup = function(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const imported = JSON.parse(e.target.result);
+        if (imported && imported.records && imported.game) {
+          appStore = imported;
+          ensureChildData('이창현');
+          ensureChildData('이동현');
+          saveStore(true);
+          renderAllViews();
+          showToast('📂 백업 파일에서 모든 기록이 완벽 복원되었습니다!');
+        } else {
+          showToast('⚠️ 올바른 플래너 백업 파일이 아닙니다.');
+        }
+      } catch (err) {
+        showToast('⚠️ 파일을 읽는 중 오류가 발생했습니다.');
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  function renderAllViews() {
+    updatePartnerBanner();
+    if (currentView === 'daily') renderDailyView();
+    if (currentView === 'reading') renderReadingView();
+    if (currentView === 'diary') renderDiaryView();
+    if (currentView === 'library') renderLibraryView();
+    if (currentView === 'stats') renderStatsView();
+    if (currentView === 'calendar') renderCalendarView();
+    if (currentView === 'village') renderVillageView();
+    if (currentView === 'compare') renderCompareView();
+  }
+
+  // 앱 초기화
+  window.addEventListener('DOMContentLoaded', () => {
+    loadMasterStore();
+    renderAllViews();
+    if (appStore.familyCode) {
+      connectRealtimeSync();
+    }
+  });
+})();
+</script>
+</body>
+</html>

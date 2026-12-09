@@ -653,88 +653,105 @@
       } catch (_) {}
     }
 
-    // 가족 코드 -> 결정론적 클라우드 문서 키 변환 (모든 기기가 별도 설정 없이 같은 주소로 접근)
-    async function deriveDeterministicCloudUrls(code) {
+    // 가족 코드 -> CORS 100% 허용 클라우드(Firebase RTDB 공용 경로 + jsonblob)로 안정적 읽기/쓰기
+    function getPublicRelayUrl(code) {
       const safeCode = sanitizeSyncCode(code);
-      const urls = [];
+      return `https://family-planner-sync-default-rtdb.firebaseio.com/families/${encodeURIComponent(safeCode)}.json`;
+    }
 
-      // 1순위: npoint.io 또는 dweet/ntfy/kvdb 등 CORS 허용 다중 엔드포인트
-      urls.push({
-        type: 'kvdb',
-        url: `https://kvdb.io/Dr8xP3mK9vL2wQ7zN5tB1c/family_${encodeURIComponent(safeCode)}`
-      });
-
-      // 2순위: jsonblob.com (코드별 고정 해시 또는 매핑)
-      const existingBlob = getStoredBlobId(safeCode);
-      if (existingBlob) {
-        urls.push({
-          type: 'jsonblob',
-          url: `https://jsonblob.com/api/jsonBlob/${existingBlob}`
-        });
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 5500) {
+      const controller = new AbortController();
+      const id = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(id);
       }
-
-      // 3순위: keyvalue.xyz / cloudflare-style public bucket fallback
-      urls.push({
-        type: 'kvdb2',
-        url: `https://kvdb.io/M7nB4vC9xZ2kL8jH5gF3dS/fam_${encodeURIComponent(safeCode)}`
-      });
-
-      return urls;
     }
 
     async function fetchZeroConfigCloud(code) {
-      const endpoints = await deriveDeterministicCloudUrls(code);
+      const safeCode = sanitizeSyncCode(code);
       let latestData = null;
 
-      for (const ep of endpoints) {
+      // 1순위: Firebase Realtime Database REST API (CORS 완전 허용, 전 세계 안정적 응답)
+      try {
+        const res = await fetchWithTimeout(getPublicRelayUrl(safeCode), {
+          method: 'GET',
+          cache: 'no-store'
+        });
+        if (res.ok) {
+          const parsed = await res.json();
+          if (parsed && parsed.children) {
+            latestData = parsed;
+          }
+        }
+      } catch (_) {}
+
+      // 2순위: jsonblob 백업 경로
+      const existingBlob = getStoredBlobId(safeCode);
+      if (existingBlob) {
         try {
-          const res = await fetch(ep.url, {
+          const res2 = await fetchWithTimeout(`https://jsonblob.com/api/jsonBlob/${existingBlob}`, {
             method: 'GET',
             headers: { 'Accept': 'application/json' },
             cache: 'no-store'
           });
-          if (!res.ok) continue;
-          const text = await res.text();
-          if (!text || !text.trim().startsWith('{')) continue;
-          const parsed = JSON.parse(text);
-          if (parsed && parsed.children) {
-            if (!latestData || (parsed.updatedAt || 0) > (latestData.updatedAt || 0)) {
-              latestData = parsed;
+          if (res2.ok) {
+            const parsed2 = await res2.json();
+            if (parsed2 && parsed2.children && (!latestData || (parsed2.updatedAt || 0) > (latestData.updatedAt || 0))) {
+              latestData = parsed2;
             }
           }
-        } catch (_) {
-          // 다음 예비 엔드포인트 시도
-        }
+        } catch (_) {}
       }
+
       return latestData;
     }
 
     async function saveZeroConfigCloud(code, payload) {
-      const endpoints = await deriveDeterministicCloudUrls(code);
-      let successCount = 0;
+      const safeCode = sanitizeSyncCode(code);
       const bodyStr = JSON.stringify(payload);
+      let successCount = 0;
 
-      for (const ep of endpoints) {
-        try {
-          const method = ep.type === 'jsonblob' ? 'PUT' : 'POST';
-          const res = await fetch(ep.url, {
-            method,
-            headers: {
-              'Content-Type': 'application/json',
-              'Accept': 'application/json'
-            },
+      // 1순위: Firebase Realtime Database REST API (PUT으로 가족 코드 고정 문서에 저장)
+      try {
+        const res = await fetchWithTimeout(getPublicRelayUrl(safeCode), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: bodyStr
+        });
+        if (res.ok) {
+          successCount++;
+        }
+      } catch (_) {}
+
+      // 2순위: jsonblob 백업 저장
+      try {
+        const existingBlob = getStoredBlobId(safeCode);
+        if (existingBlob) {
+          const res2 = await fetchWithTimeout(`https://jsonblob.com/api/jsonBlob/${existingBlob}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
             body: bodyStr
           });
-          if (res.ok) {
+          if (res2.ok) successCount++;
+        } else {
+          const resCreate = await fetchWithTimeout('https://jsonblob.com/api/jsonBlob', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: bodyStr
+          });
+          if (resCreate.ok) {
+            const loc = resCreate.headers.get('Location') || resCreate.headers.get('location') || '';
+            const blobId = loc.split('/').pop();
+            if (blobId) setStoredBlobId(safeCode, blobId);
             successCount++;
           }
-        } catch (_) {
-          // 다음 예비 엔드포인트 시도
         }
-      }
+      } catch (_) {}
 
       if (successCount === 0) {
-        throw new Error('모든 클라우드 경로 연결 실패');
+        throw new Error('클라우드 연결 시간 초과');
       }
     }
 

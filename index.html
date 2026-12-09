@@ -64,4 +64,3241 @@
         </button>
         <button type="button" onclick="document.getElementById('backup-file-input').click()" class="px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition whitespace-nowrap">
           📂 백업 복원
-        </button
+        </button>
+        <input type="file" id="backup-file-input" accept=".json,application/json" onchange="importBackupFile(event)" class="hidden" />
+      </div>
+    </header>
+
+    <!-- 아이 선택 및 요약 바 -->
+    <section class="bg-white/95 backdrop-blur rounded-2xl shadow-sm border border-slate-200/80 p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="selectChild('changhyun')" id="child-btn-changhyun" class="px-4 py-2.5 rounded-xl text-sm sm:text-base font-extrabold bg-indigo-600 text-white shadow transition">
+          👦 이창현
+        </button>
+        <button type="button" onclick="selectChild('donghyun')" id="child-btn-donghyun" class="px-4 py-2.5 rounded-xl text-sm sm:text-base font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+          🧒 이동현
+        </button>
+      </div>
+
+      <div id="child-summary-bar" class="flex flex-wrap items-center gap-2 text-sm sm:text-base font-bold"></div>
+    </section>
+
+    <!-- 메인 탭 네비게이션 -->
+    <nav class="bg-white/95 backdrop-blur rounded-2xl shadow-sm border border-slate-200/80 p-2 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button type="button" onclick="switchTab('planner')" id="tab-planner" class="tab-btn active px-3.5 py-2 rounded-xl text-sm sm:text-base font-extrabold transition">✅ 매일체크</button>
+        <button type="button" onclick="switchTab('reading')" id="tab-reading" class="tab-btn px-3.5 py-2 rounded-xl text-sm sm:text-base font-extrabold text-slate-600 hover:bg-slate-100 transition">📚 독서</button>
+        <button type="button" onclick="switchTab('diary')" id="tab-diary" class="tab-btn px-3.5 py-2 rounded-xl text-sm sm:text-base font-extrabold text-slate-600 hover:bg-slate-100 transition">✏️ 일기</button>
+        <button type="button" onclick="switchTab('library')" id="tab-library" class="tab-btn px-3.5 py-2 rounded-xl text-sm sm:text-base font-extrabold text-slate-600 hover:bg-slate-100 transition">📊 서재통계</button>
+        <button type="button" onclick="switchTab('calendar')" id="tab-calendar" class="tab-btn px-3.5 py-2 rounded-xl text-sm sm:text-base font-extrabold text-slate-600 hover:bg-slate-100 transition">🗓️ 성장달력</button>
+        <button type="button" onclick="switchTab('village')" id="tab-village" class="tab-btn px-3.5 py-2 rounded-xl text-sm sm:text-base font-extrabold text-slate-600 hover:bg-slate-100 transition">🏰 마을탐험</button>
+      </div>
+
+      <div class="flex items-center gap-2 px-1">
+        <label for="planner-date" class="text-sm font-bold text-slate-600">날짜</label>
+        <input type="date" id="planner-date" onchange="onDateChange(this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 text-sm sm:text-base font-bold text-slate-700 bg-white" />
+      </div>
+    </nav>
+
+    <!-- 알림 메시지 박스 -->
+    <div id="toast-box" class="hidden rounded-2xl px-4 py-3 text-sm sm:text-base font-bold border shadow-sm"></div>
+
+    <!-- 가족과의 연동 모달 -->
+    <div id="sync-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-xl border border-indigo-100 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="font-display text-xl sm:text-2xl font-extrabold text-slate-900">👨‍👩‍👧‍👦 가족과의 연동</h3>
+            <p class="text-xs sm:text-sm font-bold text-slate-500 mt-0.5">스마트폰·태블릿·PC 어디서든 같은 가족 코드(비밀번호)로 모든 기록이 안전하게 합쳐집니다.</p>
+          </div>
+          <button type="button" onclick="closeFamilySyncModal()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold transition">✕</button>
+        </div>
+
+        <div class="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4 space-y-2">
+          <p class="text-xs sm:text-sm font-extrabold text-indigo-900">📌 우리 가족 비밀 연동 코드 (직접 설정)</p>
+          <div class="flex items-center gap-2">
+            <input id="family-sync-code-input" type="text" onkeydown="if(event.key==='Enter'){event.preventDefault();connectWithFamilyCode();}" placeholder="원하는 가족 비밀번호를 입력하세요 (예: 1234, 우리집비번)" class="flex-1 px-3.5 py-2.5 rounded-xl border border-indigo-300 bg-white font-extrabold text-slate-800" />
+            <button type="button" onclick="connectWithFamilyCode()" class="px-4 py-2.5 rounded-xl text-sm font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition shrink-0">
+              연동하기
+            </button>
+          </div>
+          <p class="text-xs font-bold text-slate-600 leading-relaxed">
+            ✅ <strong>비밀번호 직접 설정:</strong> 처음 사용하실 때 원하는 비밀번호를 직접 입력해 연동하신 뒤, 다른 기기에서도 <strong>똑같은 비밀번호</strong>를 입력하시면 기록이 지워지지 않고 안전하게 합쳐집니다.
+          </p>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <span id="sync-modal-status" class="text-xs sm:text-sm font-bold text-emerald-700 mr-auto">가족과의 연동 활성화됨</span>
+          <button type="button" onclick="closeFamilySyncModal()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            닫기
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 단짝 선택 모달 -->
+    <div id="partner-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-xl border border-purple-100 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="font-display text-xl sm:text-2xl font-extrabold text-slate-900">💖 나의 단짝 친구 선택하기</h3>
+            <p class="text-xs sm:text-sm font-bold text-slate-500 mt-0.5">마음에 드는 단짝 캐릭터를 고르고 예쁜 이름을 지어주세요!</p>
+          </div>
+          <button type="button" onclick="closePartnerModal()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold transition">✕</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 bg-purple-50/70 p-3.5 rounded-2xl border border-purple-100">
+          <label for="partner-name-input" class="text-sm font-extrabold text-purple-900 shrink-0">단짝 이름</label>
+          <input id="partner-name-input" type="text" maxlength="12" placeholder="예: 별빛이, 구름이" class="flex-1 min-w-[160px] px-3.5 py-2 rounded-xl border border-purple-200 bg-white font-bold text-slate-800" />
+          <button type="button" onclick="savePartnerName()" class="px-4 py-2 rounded-xl text-sm font-extrabold bg-purple-600 hover:bg-purple-700 text-white shadow-sm transition">
+            이름 저장
+          </button>
+        </div>
+
+        <div id="partner-picker-grid" class="grid grid-cols-3 sm:grid-cols-6 gap-2.5"></div>
+      </div>
+    </div>
+
+    <!-- 1. 매일체크 탭 -->
+    <main id="panel-planner" class="space-y-4">
+      <div class="grid grid-cols-2 gap-2.5 sm:gap-5 items-stretch">
+        <!-- 매일 해야 할 약속 -->
+        <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200/80 p-3 sm:p-5 flex flex-col justify-between space-y-2.5 sm:space-y-3 min-w-0">
+          <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <h2 class="font-display text-base sm:text-xl font-bold text-slate-800">📌 매일 해야 할 약속</h2>
+            <span class="text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700">월~일 매일 +1⭐</span>
+          </div>
+          <div id="daily-promises-list" class="space-y-2 sm:space-y-2.5"></div>
+        </div>
+
+        <!-- 요일별 엄마과제 -->
+        <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200/80 p-3 sm:p-5 flex flex-col justify-between space-y-2.5 sm:space-y-3 min-w-0">
+          <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <h2 class="font-display text-base sm:text-xl font-bold text-slate-800">🗓️ 요일별 엄마과제</h2>
+            <span id="mom-schedule-badge" class="text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-full bg-purple-50 text-purple-700"></span>
+          </div>
+          <div id="mom-tasks-list" class="space-y-2 sm:space-y-2.5"></div>
+        </div>
+      </div>
+
+      <!-- 스스로 한 일 (최대 7개, 1개당 +1⭐) -->
+      <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-display text-xl sm:text-2xl font-extrabold text-slate-900">🌱 스스로 한 일</h2>
+            <p class="text-sm sm:text-base font-bold text-slate-600 mt-0.5">스스로 해낸 일을 적고 추가하면 1개마다 별 1개(+1⭐)가 적립돼요! (하루 최대 7개)</p>
+          </div>
+          <span id="self-tasks-count-badge" class="text-sm sm:text-base font-extrabold px-3.5 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">0 / 7개</span>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <input id="self-task-input" type="text" onkeydown="if(event.key==='Enter'){event.preventDefault();addSelfTask();}" placeholder="예: 책상 정리하기, 줄넘기 100개, 동생 도와주기" class="flex-1 px-4 py-3 rounded-xl border border-slate-200 font-bold text-slate-800 bg-slate-50/60 focus:bg-white focus:border-emerald-400 outline-none" />
+          <button type="button" onclick="addSelfTask()" class="px-5 py-3 rounded-xl text-base sm:text-lg font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition shrink-0">
+            + 추가 (+1⭐)
+          </button>
+        </div>
+
+        <div id="self-tasks-list" class="space-y-2"></div>
+      </div>
+
+      <!-- 추가 독서 30분 -->
+      <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-display text-xl sm:text-2xl font-extrabold text-slate-900">📖 추가 독서 30분</h2>
+            <p id="extra-reading-status" class="text-base sm:text-lg font-extrabold text-amber-700 mt-1">아직 추가 적립 전이에요 (0번 추가)</p>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <button type="button" onclick="claimExtraReading()" class="px-5 py-3 rounded-xl text-base sm:text-lg font-extrabold bg-amber-500 hover:bg-amber-600 text-white shadow transition">
+              +3⭐ 적립
+            </button>
+            <button type="button" onclick="cancelExtraReading()" class="px-4 py-3 rounded-xl text-base sm:text-lg font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+              취소
+            </button>
+          </div>
+        </div>
+        <div id="extra-reading-stamps-board" class="flex flex-wrap items-center gap-3 min-h-[76px] p-3.5 rounded-2xl bg-amber-50/40 border border-dashed border-amber-200"></div>
+      </div>
+
+      <!-- 엄마 아빠 칭찬 도장 -->
+      <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-display text-xl sm:text-2xl font-extrabold text-slate-900">🏆 엄마 아빠 칭찬 도장</h2>
+            <p id="praise-count-label" class="text-base sm:text-lg font-extrabold text-rose-600 mt-1">오늘 칭찬 도장: 0개</p>
+          </div>
+          <button type="button" onclick="stampPraise()" class="px-5 py-3 rounded-xl text-base sm:text-lg font-extrabold bg-rose-500 hover:bg-rose-600 text-white shadow transition">
+            💮 칭찬 도장 쾅! (+3⭐)
+          </button>
+        </div>
+        <div id="praise-stamps-board" class="flex flex-wrap items-center gap-3 min-h-[76px] p-3.5 rounded-2xl bg-rose-50/40 border border-dashed border-rose-200"></div>
+      </div>
+    </main>
+
+    <!-- 2. 독서 탭 -->
+    <section id="panel-reading" class="hidden space-y-4">
+      <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-3">
+        <h2 class="font-display text-lg sm:text-xl font-bold text-slate-800">📚 오늘 읽은 책 기록하기</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <input id="book-title-input" type="text" placeholder="책 제목을 입력하세요" class="sm:col-span-2 px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold" />
+          <input id="book-minutes-input" type="number" min="1" max="600" placeholder="읽은 시간 (분)" class="px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold" />
+        </div>
+        <textarea id="book-note-input" rows="7" placeholder="기억에 남는 장면이나 느낀 점을 자유롭게 적어보세요" class="w-full min-h-[210px] px-4 py-3.5 rounded-xl border border-slate-200 resize-y leading-relaxed"></textarea>
+        <div class="flex justify-end">
+          <button type="button" onclick="saveReadingLog()" class="px-5 py-2.5 rounded-xl text-sm sm:text-base font-extrabold bg-sky-600 hover:bg-sky-700 text-white shadow transition">
+            📘 독서 기록 저장 & 서재 등록 (+2⭐)
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-3">
+        <h3 class="font-display text-lg font-bold text-slate-800">📖 최근 독서 기록</h3>
+        <div id="reading-history-list" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- 3. 일기 탭 -->
+    <section id="panel-diary" class="hidden space-y-4">
+      <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-3">
+        <h2 class="font-display text-lg sm:text-xl font-bold text-slate-800">✏️ 오늘의 성장 일기</h2>
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs sm:text-sm font-extrabold text-slate-500 mr-1">날씨:</span>
+            <button type="button" onclick="selectWeather('☀️ 맑음')" data-weather="☀️ 맑음" class="weather-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-100 text-amber-900 border border-amber-300">☀️ 맑음</button>
+            <button type="button" onclick="selectWeather('⛅ 구름')" data-weather="⛅ 구름" class="weather-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200">⛅ 구름</button>
+            <button type="button" onclick="selectWeather('🌧️ 비')" data-weather="🌧️ 비" class="weather-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200">🌧️ 비</button>
+            <button type="button" onclick="selectWeather('❄️ 눈')" data-weather="❄️ 눈" class="weather-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200">❄️ 눈</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs sm:text-sm font-extrabold text-slate-500 mr-1">오늘 기분:</span>
+            <button type="button" onclick="selectMood('😄 신나요')" data-mood="😄 신나요" class="mood-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-100 text-indigo-900 border border-indigo-300">😄 신나요</button>
+            <button type="button" onclick="selectMood('😊 뿌듯해요')" data-mood="😊 뿌듯해요" class="mood-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200">😊 뿌듯해요</button>
+            <button type="button" onclick="selectMood('🥰 행복해요')" data-mood="🥰 행복해요" class="mood-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200">🥰 행복해요</button>
+            <button type="button" onclick="selectMood('😆 재미있어요')" data-mood="😆 재미있어요" class="mood-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200">😆 재미있어요</button>
+            <button type="button" onclick="selectMood('🥳 설레요')" data-mood="🥳 설레요" class="mood-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200">🥳 설레요</button>
+            <button type="button" onclick="selectMood('🤗 고마워요')" data-mood="🤗 고마워요" class="mood-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200">🤗 고마워요</button>
+            <button type="button" onclick="selectMood('😎 멋져요')" data-mood="😎 멋져요" class="mood-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200">😎 멋져요</button>
+            <button type="button" onclick="selectMood('😌 평온해요')" data-mood="😌 평온해요" class="mood-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200">😌 평온해요</button>
+            <button type="button" onclick="selectMood('🤔 궁금해요')" data-mood="🤔 궁금해요" class="mood-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200">🤔 궁금해요</button>
+            <button type="button" onclick="selectMood('😮 놀랐어요')" data-mood="😮 놀랐어요" class="mood-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200">😮 놀랐어요</button>
+            <button type="button" onclick="selectMood('😴 피곤해요')" data-mood="😴 피곤해요" class="mood-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200">😴 피곤해요</button>
+            <button type="button" onclick="selectMood('🥺 아쉬워요')" data-mood="🥺 아쉬워요" class="mood-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200">🥺 아쉬워요</button>
+            <button type="button" onclick="selectMood('😖 긴장돼요')" data-mood="😖 긴장돼요" class="mood-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200">😖 긴장돼요</button>
+            <button type="button" onclick="selectMood('😢 속상해요')" data-mood="😢 속상해요" class="mood-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200">😢 속상해요</button>
+            <button type="button" onclick="selectMood('😠 화나요')" data-mood="😠 화나요" class="mood-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200">😠 화나요</button>
+          </div>
+        </div>
+        <input id="diary-title-input" type="text" placeholder="오늘 일기의 제목을 적어보세요" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold" />
+        <textarea id="diary-content-input" rows="9" placeholder="오늘 가장 즐거웠던 일이나 배운 점을 적어보세요" class="w-full min-h-[260px] px-4 py-3.5 rounded-xl border border-slate-200 resize-y leading-relaxed"></textarea>
+        <input id="mom-comment-input" type="text" placeholder="💌 엄마의 한마디 (선택)" class="w-full px-3.5 py-2.5 rounded-xl border border-rose-200 bg-rose-50/40" />
+        <div class="flex justify-end">
+          <button type="button" onclick="saveDiaryEntry()" class="px-5 py-2.5 rounded-xl text-sm sm:text-base font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow transition">
+            ✏️ 일기 저장하기 (+2⭐)
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-3">
+        <h3 class="font-display text-lg font-bold text-slate-800">📒 작성한 일기 목록</h3>
+        <div id="diary-history-list" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- 4. 서재통계 탭 -->
+    <section id="panel-library" class="hidden space-y-4">
+      <div id="stats-summary-cards" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+      <div id="period-stats-cards" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-3">
+        <h2 class="font-display text-lg sm:text-xl font-bold text-slate-800">🏛️ 나의 누적 서재</h2>
+        <div id="library-books-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- 5. 성장달력 탭 -->
+    <section id="panel-calendar" class="hidden space-y-4">
+      <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="font-display text-lg sm:text-xl font-bold text-slate-800">🗓️ 월간 성장 달력</h2>
+          <span id="calendar-month-label" class="text-sm sm:text-base font-extrabold text-indigo-700"></span>
+        </div>
+        <div class="grid grid-cols-7 gap-1.5 text-center text-xs sm:text-sm font-extrabold text-slate-500">
+          <span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span>
+        </div>
+        <div id="growth-calendar-grid" class="grid grid-cols-7 gap-1.5"></div>
+      </div>
+    </section>
+
+    <!-- 6. 마을탐험 (3D 모험 마을) 탭 -->
+    <section id="panel-village" class="hidden space-y-4">
+      <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-display text-lg sm:text-xl font-bold text-slate-800">🏰 3D 모험 마을</h2>
+            <p id="village-subtitle" class="text-xs sm:text-sm text-slate-500">별 5개를 모아 새 친구를 소환해 보세요! (드래그 회전 · 캐릭터 클릭 시 대화와 개인기)</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="village-star-pill" class="px-3.5 py-2 rounded-xl text-sm font-extrabold bg-amber-50 text-amber-800 border border-amber-200">보유 별: 0⭐</span>
+            <button type="button" onclick="rotateVillageStage()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-sky-100 hover:bg-sky-200 text-sky-900 border border-sky-200 transition">
+              🔄 다른 친구들 무대 교대
+            </button>
+            <button type="button" onclick="cheerAllCreatures()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-pink-100 hover:bg-pink-200 text-pink-900 border border-pink-200 transition">
+              🎉 다 함께 인사 & 댄스!
+            </button>
+            <button type="button" onclick="summonNewCreature()" class="px-4 py-2 rounded-xl text-sm sm:text-base font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow transition">
+              ✨ 새 친구 소환 (-5⭐)
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" onclick="setVillageZone('all')" data-zone="all" class="zone-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white">🌈 전체 마을</button>
+          <button type="button" onclick="setVillageZone('forest')" data-zone="forest" class="zone-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700">🌿 초록 숲</button>
+          <button type="button" onclick="setVillageZone('beach')" data-zone="beach" class="zone-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700">🏖️ 산호 해변</button>
+          <button type="button" onclick="setVillageZone('space')" data-zone="space" class="zone-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700">🌌 별빛 우주</button>
+          <button type="button" onclick="setVillageZone('candy')" data-zone="candy" class="zone-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700">🍬 캔디 성</button>
+        </div>
+
+        <div id="village-canvas-wrap" class="w-full h-[360px] sm:h-[440px] rounded-2xl overflow-hidden border border-slate-200 bg-sky-100 relative"></div>
+        <div id="village-action-banner" class="rounded-xl px-4 py-3 bg-indigo-50/90 border border-indigo-200 text-base sm:text-lg font-extrabold text-indigo-900">
+          💬 마을의 캐릭터를 클릭하면 말풍선 대화와 신나는 개인기 동작을 보여줘요!
+        </div>
+      </div>
+
+      <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-display text-lg font-bold text-slate-800">🐾 소환된 캐릭터 도감</h3>
+          <span id="creature-count-badge" class="text-xs sm:text-sm font-extrabold text-indigo-700 bg-indigo-50 px-3 py-1 rounded-full"></span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="dex-search-input" type="text" oninput="updateDexFilter({ search: this.value })" placeholder="이름·속성·성격 검색 (예: 무지개, 고래, 용감한)" class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-bold" />
+          <button type="button" id="dex-fav-filter-btn" onclick="toggleDexOnlyFavorites()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 text-slate-700 border border-slate-200 transition">
+            ⭐ 대표 친구만 보기
+          </button>
+          <select id="dex-sort-select" onchange="updateDexFilter({ sortBy: this.value })" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white border border-slate-200 text-slate-700">
+            <option value="recent">최신 소환순</option>
+            <option value="level">높은 레벨순</option>
+            <option value="count">소환 횟수순</option>
+          </select>
+        </div>
+        <div id="creature-dex-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        <div id="creature-dex-pagination" class="flex items-center justify-center gap-2 pt-2"></div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const GUN_PEERS = [
+      'https://gun-manhattan.herokuapp.com/gun',
+      'https://relay.peer.ooo/gun',
+      'https://peer.wallie.io/gun',
+      'https://gundb-multiserver.herokuapp.com/gun',
+      'https://gun-us.herokuapp.com/gun'
+    ];
+
+    const cloudCtx = {
+      mode: 'zeroconfig',
+      db: null,
+      auth: null,
+      user: null,
+      appId: typeof __app_id !== 'undefined' ? __app_id : 'default-app-id',
+      unsubscribe: null,
+      gunInstance: null,
+      gunNode: null,
+      gunListener: null,
+      pollTimer: null,
+      isApplyingRemote: false,
+      lastPushAt: 0
+    };
+
+    function sanitizeSyncCode(raw) {
+      return String(raw || '').trim().toLowerCase().replace(/[^a-z0-9가-힣_-]/g, '');
+    }
+
+    function getFamilyDocRef(code) {
+      const safeCode = sanitizeSyncCode(code);
+      return doc(cloudCtx.db, 'artifacts', cloudCtx.appId, 'public', 'data', 'familyPlanners', safeCode);
+    }
+
+    async function getGunRoomKey(code) {
+      const data = new TextEncoder().encode(`fgp_v6_${code}`);
+      if (window.crypto && window.crypto.subtle) {
+        const hashBuf = await window.crypto.subtle.digest('SHA-256', data);
+        const hex = Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
+        return `room_${hex.slice(0, 32)}`;
+      }
+      let h = 2166136261;
+      for (let i = 0; i < data.length; i++) {
+        h ^= data[i];
+        h = Math.imul(h, 16777619);
+      }
+      return `room_${(h >>> 0).toString(16)}`;
+    }
+
+    function ensureGunInstance() {
+      if (cloudCtx.gunInstance) return cloudCtx.gunInstance;
+      if (typeof window.Gun === 'undefined') return null;
+      cloudCtx.gunInstance = window.Gun({
+        peers: GUN_PEERS,
+        localStorage: false,
+        radisk: false
+      });
+      return cloudCtx.gunInstance;
+    }
+
+    // 두 기기의 기록을 절대 삭제하지 않고 안전하게 병합(Merge)하는 함수
+    function safeMergeChildRecords(localChild, remoteChild) {
+      if (!remoteChild) return localChild;
+      if (!localChild) return remoteChild;
+
+      const mergedDailyChecks = { ...(localChild.dailyChecks || {}) };
+      const mergedCheckTimestamps = { ...(localChild.checkTimestamps || {}), ...(remoteChild.checkTimestamps || {}) };
+
+      Object.entries(remoteChild.dailyChecks || {}).forEach(([k, remoteVal]) => {
+        const localVal = mergedDailyChecks[k];
+        if (typeof remoteVal === 'boolean') {
+          const lTs = (localChild.checkTimestamps || {})[k] || 0;
+          const rTs = (remoteChild.checkTimestamps || {})[k] || 0;
+          if (rTs > lTs) {
+            mergedDailyChecks[k] = remoteVal;
+          } else if (lTs > rTs) {
+            mergedDailyChecks[k] = Boolean(localVal);
+          } else {
+            mergedDailyChecks[k] = Boolean(localVal || remoteVal);
+          }
+        } else if (remoteVal && typeof remoteVal === 'object') {
+          const baseObj = (localVal && typeof localVal === 'object') ? { ...localVal } : {};
+          Object.entries(remoteVal).forEach(([subKey, subVal]) => {
+            if (subKey === 'praiseCount') {
+              baseObj.praiseCount = Math.max(baseObj.praiseCount || 0, subVal || 0);
+            } else {
+              const tsKey = `${k}_${subKey}`;
+              const lTs = (localChild.checkTimestamps || {})[tsKey] || 0;
+              const rTs = (remoteChild.checkTimestamps || {})[tsKey] || 0;
+              if (rTs > lTs) {
+                baseObj[subKey] = Boolean(subVal);
+              } else if (lTs > rTs) {
+                baseObj[subKey] = Boolean(baseObj[subKey]);
+              } else {
+                baseObj[subKey] = Boolean(baseObj[subKey] || subVal);
+              }
+            }
+          });
+          mergedDailyChecks[k] = baseObj;
+        }
+      });
+
+      const mergedExtraReading = { ...(localChild.extraReadingDates || {}) };
+      Object.entries(remoteChild.extraReadingDates || {}).forEach(([dStr, rVal]) => {
+        const lNum = typeof mergedExtraReading[dStr] === 'number' ? mergedExtraReading[dStr] : (mergedExtraReading[dStr] ? 1 : 0);
+        const rNum = typeof rVal === 'number' ? rVal : (rVal ? 1 : 0);
+        const tsKey = `extra_${dStr}`;
+        const lTs = (localChild.checkTimestamps || {})[tsKey] || 0;
+        const rTs = (remoteChild.checkTimestamps || {})[tsKey] || 0;
+        const best = rTs > lTs ? rNum : (lTs > rTs ? lNum : Math.max(lNum, rNum));
+        if (best > 0) mergedExtraReading[dStr] = best;
+        else delete mergedExtraReading[dStr];
+      });
+
+      const mergedSelfTasks = { ...(localChild.selfTasksByDate || {}) };
+      Object.entries(remoteChild.selfTasksByDate || {}).forEach(([dStr, rList]) => {
+        const lList = Array.isArray(mergedSelfTasks[dStr]) ? mergedSelfTasks[dStr] : [];
+        const map = new Map();
+        lList.forEach(item => map.set(item.id || item.title, item));
+        (Array.isArray(rList) ? rList : []).forEach(item => map.set(item.id || item.title, item));
+        mergedSelfTasks[dStr] = Array.from(map.values()).slice(0, 7);
+      });
+
+      const readingMap = new Map();
+      (localChild.readings || []).forEach(r => readingMap.set(String(r.id), r));
+      (remoteChild.readings || []).forEach(r => readingMap.set(String(r.id), r));
+      const mergedReadings = Array.from(readingMap.values()).sort((a, b) => (b.id || 0) - (a.id || 0));
+
+      const diaryMap = new Map();
+      (localChild.diaries || []).forEach(d => diaryMap.set(String(d.id), d));
+      (remoteChild.diaries || []).forEach(d => diaryMap.set(String(d.id), d));
+      const mergedDiaries = Array.from(diaryMap.values()).sort((a, b) => (b.id || 0) - (a.id || 0));
+
+      const libMap = new Map();
+      (localChild.library || []).forEach(b => libMap.set(b.title, { ...b }));
+      (remoteChild.library || []).forEach(b => {
+        const prev = libMap.get(b.title);
+        if (!prev) {
+          libMap.set(b.title, { ...b });
+        } else {
+          libMap.set(b.title, {
+            title: b.title,
+            readCount: Math.max(prev.readCount || 1, b.readCount || 1),
+            totalMinutes: Math.max(prev.totalMinutes || 0, b.totalMinutes || 0),
+            lastDate: (prev.lastDate || '') >= (b.lastDate || '') ? prev.lastDate : b.lastDate
+          });
+        }
+      });
+
+      const creatureMap = new Map();
+      const makeCreatureKey = c => `${c.speciesId}_${c.attr}_${c.trait}`;
+      (localChild.creatures || []).forEach(c => creatureMap.set(makeCreatureKey(c), { ...c }));
+      (remoteChild.creatures || []).forEach(c => {
+        const key = makeCreatureKey(c);
+        const prev = creatureMap.get(key);
+        if (!prev) {
+          creatureMap.set(key, { ...c });
+        } else {
+          creatureMap.set(key, {
+            ...prev,
+            ...c,
+            level: Math.max(prev.level || 1, c.level || 1),
+            summonCount: Math.max(prev.summonCount || 1, c.summonCount || 1),
+            favorite: Boolean(prev.favorite || c.favorite)
+          });
+        }
+      });
+
+      const mergedStars = Math.max(localChild.stars || 0, remoteChild.stars || 0);
+
+      const useRemotePartner = (remoteChild.partnerUpdatedAt || 0) >= (localChild.partnerUpdatedAt || 0);
+      const mergedPartner = useRemotePartner
+        ? { ...(localChild.partner || {}), ...(remoteChild.partner || {}) }
+        : { ...(remoteChild.partner || {}), ...(localChild.partner || {}) };
+
+      const mergedMomOverrides = {
+        ...(localChild.momSubjectOverrides || {}),
+        ...(remoteChild.momSubjectOverrides || {})
+      };
+
+      return {
+        ...localChild,
+        ...remoteChild,
+        stars: mergedStars,
+        partner: mergedPartner,
+        partnerUpdatedAt: Math.max(localChild.partnerUpdatedAt || 0, remoteChild.partnerUpdatedAt || 0),
+        dailyChecks: mergedDailyChecks,
+        checkTimestamps: mergedCheckTimestamps,
+        momSubjectOverrides: mergedMomOverrides,
+        extraReadingDates: mergedExtraReading,
+        selfTasksByDate: mergedSelfTasks,
+        readings: mergedReadings,
+        diaries: mergedDiaries,
+        library: Array.from(libMap.values()),
+        creatures: Array.from(creatureMap.values())
+      };
+    }
+
+    function mergeRemotePayloadIntoLocal(remoteData) {
+      if (!remoteData || !remoteData.children) return false;
+      let changed = false;
+      ['changhyun', 'donghyun'].forEach(cid => {
+        const beforeStr = JSON.stringify(window.appState.children[cid]);
+        const merged = safeMergeChildRecords(
+          window.appState.children[cid],
+          remoteData.children[cid]
+        );
+        const afterStr = JSON.stringify(merged);
+        if (beforeStr !== afterStr) {
+          changed = true;
+        }
+        window.appState.children[cid] = merged;
+      });
+      return changed;
+    }
+
+    function updateCloudBadge(text) {
+      const modalStatus = document.getElementById('sync-modal-status');
+      if (modalStatus) modalStatus.textContent = text;
+    }
+
+    function applyGunRecord(record) {
+      if (!record || !record.payload || cloudCtx.isApplyingRemote) return;
+      try {
+        const remoteData = typeof record.payload === 'string' ? JSON.parse(record.payload) : record.payload;
+        if (!remoteData || !remoteData.children) return;
+
+        cloudCtx.isApplyingRemote = true;
+        const hasNewData = mergeRemotePayloadIntoLocal(remoteData);
+        window.saveLocalOnlyState();
+        if (hasNewData) {
+          window.renderAll();
+          if (window.appState.activeTab === 'village') {
+            window.rebuildVillageCreatures();
+          }
+        }
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
+      } catch (_) {
+      } finally {
+        cloudCtx.isApplyingRemote = false;
+      }
+    }
+
+    async function pullFromGunOnce(code) {
+      const gun = ensureGunInstance();
+      if (!gun || !code) return;
+      const roomKey = await getGunRoomKey(code);
+      gun.get(roomKey).once(data => {
+        applyGunRecord(data);
+      });
+    }
+
+    window.pushStateToCloud = async function(forceNotify = false) {
+      if (cloudCtx.isApplyingRemote) return;
+      const code = sanitizeSyncCode(window.appState.syncKey);
+      if (!code) {
+        updateCloudBadge('가족 비밀번호를 입력해 주세요');
+        if (forceNotify) {
+          window.openFamilySyncModal();
+          window.showToast('원하시는 가족 비밀번호를 입력해 주세요!', 'warn');
+        }
+        return;
+      }
+      window.appState.syncKey = code;
+
+      if (cloudCtx.mode === 'firebase' && cloudCtx.db && cloudCtx.user) {
+        try {
+          const ref = getFamilyDocRef(code);
+          const snap = await getDoc(ref);
+          if (snap.exists()) {
+            mergeRemotePayloadIntoLocal(snap.data());
+          }
+          cloudCtx.lastPushAt = Date.now();
+          await setDoc(ref, {
+            syncKey: code,
+            updatedAt: cloudCtx.lastPushAt,
+            children: window.appState.children
+          });
+          window.saveLocalOnlyState();
+          window.renderAll();
+          const now = new Date();
+          const hh = String(now.getHours()).padStart(2, '0');
+          const mm = String(now.getMinutes()).padStart(2, '0');
+          updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
+          if (forceNotify) {
+            window.showToast(`👨‍👩‍👧‍👦 [${code}] 비밀번호로 모든 기기 기록이 연동되었어요!`, 'success');
+          }
+        } catch (err) {
+          console.warn('Firebase 동기화 오류:', err);
+          updateCloudBadge('🔒 로컬 3중 저장 보호 중');
+        }
+        return;
+      }
+
+      const gun = ensureGunInstance();
+      if (!gun) {
+        window.saveLocalOnlyState();
+        updateCloudBadge('🔒 로컬 3중 저장 보호 중');
+        return;
+      }
+
+      const roomKey = await getGunRoomKey(code);
+      gun.get(roomKey).once(latest => {
+        if (latest && latest.payload && !cloudCtx.isApplyingRemote) {
+          try {
+            const parsedLatest = typeof latest.payload === 'string' ? JSON.parse(latest.payload) : latest.payload;
+            cloudCtx.isApplyingRemote = true;
+            mergeRemotePayloadIntoLocal(parsedLatest);
+          } catch (_) {
+          } finally {
+            cloudCtx.isApplyingRemote = false;
+          }
+        }
+
+        const nowTs = Date.now();
+        cloudCtx.lastPushAt = nowTs;
+        const payloadStr = JSON.stringify({
+          syncKey: code,
+          updatedAt: nowTs,
+          children: window.appState.children
+        });
+
+        gun.get(roomKey).put({
+          updatedAt: nowTs,
+          payload: payloadStr
+        });
+
+        window.saveLocalOnlyState();
+        window.renderAll();
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
+        if (forceNotify) {
+          window.showToast(`👨‍👩‍👧‍👦 [${code}] 비밀번호로 모든 기기 기록이 연동되었어요!`, 'success');
+        }
+      });
+    };
+
+    window.subscribeToFamilyCloud = async function(code, isManualConnect = false) {
+      const safeCode = sanitizeSyncCode(code);
+      if (cloudCtx.unsubscribe) {
+        cloudCtx.unsubscribe();
+        cloudCtx.unsubscribe = null;
+      }
+      if (cloudCtx.gunNode && cloudCtx.gunListener) {
+        try { cloudCtx.gunNode.off(); } catch (_) {}
+      }
+      if (cloudCtx.pollTimer) {
+        clearInterval(cloudCtx.pollTimer);
+        cloudCtx.pollTimer = null;
+      }
+      cloudCtx.gunNode = null;
+      cloudCtx.gunListener = null;
+
+      if (!safeCode) {
+        window.appState.syncKey = '';
+        window.saveLocalOnlyState();
+        updateCloudBadge('가족 비밀번호를 입력해 주세요');
+        return;
+      }
+
+      window.appState.syncKey = safeCode;
+      window.saveLocalOnlyState();
+
+      if (cloudCtx.mode === 'firebase' && cloudCtx.db && cloudCtx.user) {
+        const ref = getFamilyDocRef(safeCode);
+        updateCloudBadge(`☁️ [${safeCode}] 연동 중...`);
+
+        try {
+          const initialSnap = await getDoc(ref);
+          if (initialSnap.exists()) {
+            cloudCtx.isApplyingRemote = true;
+            mergeRemotePayloadIntoLocal(initialSnap.data());
+            window.saveLocalOnlyState();
+            window.renderAll();
+            if (window.appState.activeTab === 'village') window.rebuildVillageCreatures();
+            cloudCtx.isApplyingRemote = false;
+          }
+          await window.pushStateToCloud(false);
+        } catch (e) {
+          cloudCtx.isApplyingRemote = false;
+          console.warn('초기 병합 중 오류:', e);
+        }
+
+        cloudCtx.unsubscribe = onSnapshot(
+          ref,
+          snap => {
+            if (!snap.exists()) return;
+            const remote = snap.data();
+            if (remote.updatedAt && Math.abs(remote.updatedAt - cloudCtx.lastPushAt) < 800) return;
+
+            cloudCtx.isApplyingRemote = true;
+            try {
+              mergeRemotePayloadIntoLocal(remote);
+              window.saveLocalOnlyState();
+              window.renderAll();
+              if (window.appState.activeTab === 'village') {
+                window.rebuildVillageCreatures();
+              }
+              const now = new Date();
+              const hh = String(now.getHours()).padStart(2, '0');
+              const mm = String(now.getMinutes()).padStart(2, '0');
+              updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
+            } finally {
+              cloudCtx.isApplyingRemote = false;
+            }
+          },
+          err => {
+            console.warn('실시간 구독 오류:', err);
+            updateCloudBadge('🔒 로컬 3중 저장 보호 중');
+          }
+        );
+
+        if (isManualConnect) {
+          window.showToast(`👨‍👩‍👧‍👦 '${safeCode}' 비밀번호로 모든 기기 기록이 안전하게 연동되었어요!`, 'success');
+        }
+        return;
+      }
+
+      cloudCtx.mode = 'zeroconfig';
+      const gun = ensureGunInstance();
+      if (!gun) {
+        updateCloudBadge('🔒 로컬 3중 저장 보호 중');
+        return;
+      }
+
+      updateCloudBadge(`☁️ [${safeCode}] 연동 중...`);
+      const roomKey = await getGunRoomKey(safeCode);
+      const node = gun.get(roomKey);
+      cloudCtx.gunNode = node;
+      cloudCtx.gunListener = data => {
+        applyGunRecord(data);
+      };
+      node.on(cloudCtx.gunListener);
+
+      cloudCtx.pollTimer = setInterval(() => {
+        if (!document.hidden && window.appState?.syncKey) {
+          pullFromGunOnce(window.appState.syncKey);
+        }
+      }, 6000);
+
+      setTimeout(() => {
+        window.pushStateToCloud(isManualConnect);
+      }, 450);
+    };
+
+    window.openFamilySyncModal = function() {
+      const modal = document.getElementById('sync-modal');
+      const input = document.getElementById('family-sync-code-input');
+      if (input) input.value = sanitizeSyncCode(window.appState.syncKey);
+      if (modal) modal.classList.remove('hidden');
+    };
+
+    window.closeFamilySyncModal = function() {
+      const modal = document.getElementById('sync-modal');
+      if (modal) modal.classList.add('hidden');
+    };
+
+    window.connectWithFamilyCode = async function() {
+      const input = document.getElementById('family-sync-code-input');
+      const code = sanitizeSyncCode(input?.value);
+      if (!code) {
+        window.showToast('사용하실 가족 비밀번호를 먼저 입력해 주세요!', 'warn');
+        if (input) input.focus();
+        return;
+      }
+      if (input) input.value = code;
+      await window.subscribeToFamilyCloud(code, true);
+      window.closeFamilySyncModal();
+    };
+
+    (async function initCloudSync() {
+      try {
+        if (typeof __firebase_config !== 'undefined') {
+          const firebaseConfig = JSON.parse(__firebase_config);
+          const app = initializeApp(firebaseConfig);
+          cloudCtx.db = getFirestore(app);
+          cloudCtx.auth = getAuth(app);
+
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            const cred = await signInWithCustomToken(cloudCtx.auth, __initial_auth_token);
+            cloudCtx.user = cred.user;
+          } else {
+            const cred = await signInAnonymously(cloudCtx.auth);
+            cloudCtx.user = cred.user;
+          }
+          cloudCtx.mode = 'firebase';
+        } else {
+          cloudCtx.mode = 'zeroconfig';
+        }
+
+        const initialCode = sanitizeSyncCode(window.appState.syncKey);
+        await window.subscribeToFamilyCloud(initialCode, false);
+      } catch (e) {
+        console.warn('Firebase 초기화 생략, 무설정 클라우드 연동으로 전환:', e);
+        cloudCtx.mode = 'zeroconfig';
+        const initialCode = sanitizeSyncCode(window.appState.syncKey);
+        await window.subscribeToFamilyCloud(initialCode, false);
+      }
+    })();
+  </script>
+
+  <script>
+    const STORAGE_KEY = 'FAMILY_GROWTH_PLANNER_MASTER_v6';
+    const IDB_DB_NAME = 'FamilyGrowthPlannerDB';
+    const IDB_STORE_NAME = 'plannerState';
+    const MOM_SUBJECT_OPTIONS = ['엄마국어', '엄마수학'];
+    const CHILD_CONFIGS = {
+      changhyun: {
+        name: '이창현',
+        partnerDefault: { name: '별빛이', emoji: '🦄', level: 1 },
+        dailyTasks: [
+          { key: 'reading30', label: '김국희과제', star: 1 },
+          { key: 'planning', label: 'eie과제', star: 1 },
+          { key: 'reflection', label: '30분 책 읽기', star: 1 }
+        ]
+      },
+      donghyun: {
+        name: '이동현',
+        partnerDefault: { name: '구름이', emoji: '🐉', level: 1 },
+        dailyTasks: [
+          { key: 'reading30', label: '김국희과제', star: 1 },
+          { key: 'planning', label: 'eie과제', star: 1 },
+          { key: 'reflection', label: '30분 책 읽기', star: 1 }
+        ]
+      }
+    };
+
+    function getTodayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function createInitialChildState(childId) {
+      const cfg = CHILD_CONFIGS[childId];
+      return {
+        stars: 0,
+        partner: { ...cfg.partnerDefault },
+        dailyChecks: {},
+        checkTimestamps: {},
+        momSubjectOverrides: {},
+        extraReadingDates: {},
+        selfTasksByDate: {},
+        readings: [],
+        diaries: [],
+        library: [],
+        creatures: []
+      };
+    }
+
+    function mergePlannerState(parsed) {
+      const fallback = {
+        activeChild: 'changhyun',
+        activeDate: getTodayISO(),
+        activeTab: 'planner',
+        villageZone: 'all',
+        selectedWeather: '☀️ 맑음',
+        selectedMood: '😄 신나요',
+        syncKey: '',
+        children: {
+          changhyun: createInitialChildState('changhyun'),
+          donghyun: createInitialChildState('donghyun')
+        }
+      };
+
+      if (!parsed || !parsed.children) return fallback;
+
+      ['changhyun', 'donghyun'].forEach(cid => {
+        const base = createInitialChildState(cid);
+        const incoming = parsed.children[cid] || {};
+        parsed.children[cid] = {
+          ...base,
+          ...incoming,
+          partner: { ...base.partner, ...(incoming.partner || {}) },
+          dailyChecks: { ...base.dailyChecks, ...(incoming.dailyChecks || {}) },
+          checkTimestamps: { ...base.checkTimestamps, ...(incoming.checkTimestamps || {}) },
+          momSubjectOverrides: { ...base.momSubjectOverrides, ...(incoming.momSubjectOverrides || {}) },
+          extraReadingDates: { ...base.extraReadingDates, ...(incoming.extraReadingDates || {}) },
+          selfTasksByDate: { ...base.selfTasksByDate, ...(incoming.selfTasksByDate || {}) },
+          readings: Array.isArray(incoming.readings) ? incoming.readings : [],
+          diaries: Array.isArray(incoming.diaries) ? incoming.diaries : [],
+          library: Array.isArray(incoming.library) ? incoming.library : [],
+          creatures: Array.isArray(incoming.creatures) ? incoming.creatures : []
+        };
+      });
+
+      return {
+        ...fallback,
+        ...parsed,
+        activeDate: parsed.activeDate || getTodayISO(),
+        activeTab: parsed.activeTab || 'planner'
+      };
+    }
+
+    function loadInitialState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || window.name;
+        if (!raw) return mergePlannerState(null);
+        const parsed = typeof raw === 'string' && raw.startsWith('{') ? JSON.parse(raw) : null;
+        return mergePlannerState(parsed);
+      } catch (e) {
+        return mergePlannerState(null);
+      }
+    }
+
+    function openTripleLockDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return reject(new Error('IndexedDB not supported'));
+        const req = indexedDB.open(IDB_DB_NAME, 2);
+        req.onupgradeneeded = e => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(IDB_STORE_NAME)) {
+            db.createObjectStore(IDB_STORE_NAME);
+          }
+        };
+        req.onsuccess = e => resolve(e.target.result);
+        req.onerror = e => reject(e.target.error);
+      });
+    }
+
+    async function saveToIndexedDB(serialized) {
+      try {
+        const db = await openTripleLockDB();
+        if (!db.objectStoreNames.contains(IDB_STORE_NAME)) return;
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE_NAME, 'readwrite');
+          tx.objectStore(IDB_STORE_NAME).put(serialized, STORAGE_KEY);
+          tx.oncomplete = () => resolve();
+          tx.onerror = e => reject(e.target.error);
+        });
+      } catch (e) {
+        console.warn('IndexedDB 저장 생략:', e);
+      }
+    }
+
+    async function restoreFromIndexedDBIfNeeded() {
+      try {
+        const hasLocal = !!localStorage.getItem(STORAGE_KEY);
+        if (hasLocal) return;
+        const db = await openTripleLockDB();
+        if (!db.objectStoreNames.contains(IDB_STORE_NAME)) return;
+        const raw = await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE_NAME, 'readonly');
+          const req = tx.objectStore(IDB_STORE_NAME).get(STORAGE_KEY);
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = e => reject(e.target.error);
+        });
+        if (raw && typeof raw === 'string' && raw.startsWith('{')) {
+          appState = mergePlannerState(JSON.parse(raw));
+          window.appState = appState;
+          localStorage.setItem(STORAGE_KEY, raw);
+          window.name = raw;
+          renderAll();
+          if (appState.activeTab === 'village') rebuildVillageCreatures();
+          showToast('🔒 IndexedDB 3중 저장소에서 기존 학습 데이터를 자동 복구했어요!', 'success');
+        }
+      } catch (e) {
+        console.warn('IndexedDB 복구 확인 생략:', e);
+      }
+    }
+
+    let appState = loadInitialState();
+    window.appState = appState;
+    const MAX_STAGE_CREATURES = 24;
+    const DEX_PAGE_SIZE = 18;
+    const dexUiState = {
+      search: '',
+      onlyFavorites: false,
+      sortBy: 'recent',
+      page: 1,
+      stageSeed: 0
+    };
+
+    const threeCtx = {
+      initialized: false,
+      scene: null,
+      camera: null,
+      renderer: null,
+      groundMesh: null,
+      creatureGroup: null,
+      creaturesMeta: [],
+      raycaster: null,
+      pointer: null,
+      isDragging: false,
+      prevPointerX: 0,
+      prevPointerY: 0,
+      dragDistance: 0,
+      camAngleY: 0.45,
+      camAngleX: 0.58,
+      camRadius: 13.5,
+      animId: null
+    };
+
+    function saveLocalOnlyState() {
+      try {
+        window.appState = appState;
+        const serialized = JSON.stringify(appState);
+        localStorage.setItem(STORAGE_KEY, serialized);
+        window.name = serialized;
+        saveToIndexedDB(serialized);
+      } catch (e) {
+        console.warn('로컬 저장 중 오류가 발생했습니다.', e);
+      }
+    }
+    window.saveLocalOnlyState = saveLocalOnlyState;
+
+    function saveState() {
+      saveLocalOnlyState();
+      if (typeof window.pushStateToCloud === 'function') {
+        window.pushStateToCloud(false);
+      }
+    }
+
+    function exportBackupFile() {
+      try {
+        saveState();
+        const serialized = JSON.stringify(appState, null, 2);
+        const blob = new Blob([serialized], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `우리가족_학습성장플래너_백업_${getTodayISO()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('💾 전체 학습·독서·마을 백업 파일을 다운로드했어요!', 'success');
+      } catch (e) {
+        showToast('백업 파일 생성 중 오류가 발생했어요.', 'warn');
+      }
+    }
+
+    function importBackupFile(event) {
+      const file = event.target?.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const text = String(e.target?.result || '');
+          const parsed = JSON.parse(text);
+          if (!parsed || !parsed.children) {
+            showToast('올바른 플래너 백업 파일이 아니에요.', 'warn');
+            return;
+          }
+          appState = mergePlannerState(parsed);
+          saveState();
+          renderAll();
+          if (appState.activeTab === 'village') {
+            updateVillageTheme();
+            rebuildVillageCreatures();
+          }
+          showToast('📂 백업 파일에서 모든 데이터를 안전하게 복원했어요!', 'success');
+        } catch (err) {
+          showToast('백업 파일을 읽는 중 오류가 발생했어요.', 'warn');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    const SPECIES_LIST = [
+      { id: 'bear', name: '곰돌이', emoji: '🧸', zone: 'forest', color: 0xd97706, lines: ['꿀처럼 달콤한 하루야! 🍯', '오늘도 약속 씩씩하게 지키자!', '포근한 곰돌이 포옹 발사!'] },
+      { id: 'fox', name: '여우', emoji: '🦊', zone: 'forest', color: 0xea580c, lines: ['반짝반짝 지혜가 솟아난다! ✨', '책 읽는 모습이 정말 멋져!', '꼬리 살랑살랑~ 같이 놀자!'] },
+      { id: 'rabbit', name: '토끼', emoji: '🐰', zone: 'forest', color: 0xf472b6, lines: ['깡총깡총! 기분이 날아갈 것 같아!', '귀 쫑긋! 오늘 무슨 재미난 일 있었어?', '최고야 최고! 폴짝폴짝!'] },
+      { id: 'owl', name: '부엉이', emoji: '🦉', zone: 'forest', color: 0x92400e, lines: ['부엉부엉~ 척척박사가 되어가는구나!', '오늘 읽은 책 이야기 들려줘!', '밤하늘 별처럼 반짝이는 실력!'] },
+      { id: 'deer', name: '사슴', emoji: '🦌', zone: 'forest', color: 0xb45309, lines: ['숲속의 바람이 응원하고 있어! 🌿', '차근차근 해내는 네가 자랑스러워!', '멋진 뿔처럼 쑥쑥 자라자!'] },
+      { id: 'butterfly', name: '나비', emoji: '🦋', zone: 'forest', color: 0x38bdf8, lines: ['팔랑팔랑~ 꽃향기 가득한 하루!', '가볍고 즐겁게 미션 클리어!', '무지개 날개로 하늘 높이!'] },
+      { id: 'bee', name: '꿀벌', emoji: '🐝', zone: 'forest', color: 0xfacc15, lines: ['윙윙~ 부지런한 네가 제일 멋져!', '별 모으기 대작전 성공 예감!', '달콤한 칭찬 도장 가자~!'] },
+      { id: 'hedgehog', name: '고슴도치', emoji: '🦔', zone: 'forest', color: 0x78350f, lines: ['데굴데굴~ 오늘도 한 걸음 더!', '작지만 단단한 용기 파워!', '반가워! 나랑 같이 산책할래?'] },
+      { id: 'squirrel', name: '다람쥐', emoji: '🐿️', zone: 'forest', color: 0xc2410c, lines: ['도토리처럼 별을 차곡차곡 모으자!', '볼빵빵 행복 충전 완료! 🌰', '재빠르게 척척 해내버렸네!'] },
+      { id: 'whale', name: '고래', emoji: '🐋', zone: 'beach', color: 0x2563eb, lines: ['푸우~! 시원한 물줄기 발사! 💦', '바다처럼 넓은 마음을 가진 친구!', '첨벙첨벙! 오늘도 신나는 모험!'] },
+      { id: 'dolphin', name: '돌고래', emoji: '🐬', zone: 'beach', color: 0x0ea5e9, lines: ['끼이이익~ 점프 개인기 보여줄게!', '파도를 타고 씽씽 달려보자!', '너와 함께라면 매일매일이 축제야!'] },
+      { id: 'shark', name: '상어', emoji: '🦈', zone: 'beach', color: 0x64748b, lines: ['어흥! 어려운 문제도 한입에 냠냠!', '바다의 수호자가 응원한다!', '씩씩하고 용감하게 전진!'] },
+      { id: 'turtle', name: '거북이', emoji: '🐢', zone: 'beach', color: 0x16a34a, lines: ['느려도 괜찮아, 끝까지 해내는 게 최고!', '엉금엉금 꾸준함의 챔피언!', '단단한 등껍질처럼 믿음직해!'] },
+      { id: 'octopus', name: '문어', emoji: '🐙', zone: 'beach', color: 0xe11d48, lines: ['다리 여섯 개로 박수 짝짝짝! 👏', '흐물흐물 신나는 문어 댄스!', '아이디어가 샘솟는 천재 친구!'] },
+      { id: 'crab', name: '게', emoji: '🦀', zone: 'beach', color: 0xef4444, lines: ['집게발 찰칵찰칵! 파이팅! ✌️', '옆으로 총총총~ 신나는 발걸음!', '해변에서 같이 보물찾기 하자!'] },
+      { id: 'penguin', name: '펭귄', emoji: '🐧', zone: 'beach', color: 0x1e293b, lines: ['뒤뚱뒤뚱~ 반가워 친구야!', '시원한 얼음 미끄럼틀 타러 가자!', '오늘도 정말 수고 많았어!'] },
+      { id: 'seal', name: '물범', emoji: '🦭', zone: 'beach', color: 0x94a3b8, lines: ['짝짝짝! 물범 박수 받으세요~!', '햇살 아래 뒹굴뒹굴 기분 최고!', '넌 언제나 우리의 자랑이야!'] },
+      { id: 'flamingo', name: '플라밍고', emoji: '🦩', zone: 'beach', color: 0xfb7185, lines: ['우아하게 한 발로 균형 잡기!', '핑크빛 행운이 가득할 거야! ✨', '멋진 자세로 오늘도 완벽 클리어!'] },
+      { id: 'spacecat', name: '우주 고양이', emoji: '🐱', zone: 'space', color: 0x8b5cf6, lines: ['야옹~ 은하수 너머까지 점프! 🚀', '우주 헬멧 쓰고 별을 모으자!', '골골송 부르며 응원 중이야옹~'] },
+      { id: 'robot', name: '메카봇', emoji: '🤖', zone: 'space', color: 0x06b6d4, lines: ['삐빅! 학습 에너지 100% 충전!', '임무 완수 확인! 최고 등급 부여!', '띠리리~ 로봇 댄스 가동합니다!'] },
+      { id: 'ufo', name: 'UFO', emoji: '🛸', zone: 'space', color: 0xa855f7, lines: ['위잉위잉~ 별빛 에너지 수신 중!', '우주 친구들이 박수를 보내고 있어!', '반짝반짝 빛나는 오늘의 주인공!'] },
+      { id: 'rocket', name: '로켓', emoji: '🚀', zone: 'space', color: 0xf97316, lines: ['3, 2, 1 발사! 실력이 우주로 쑥쑥!', '불꽃 추진력으로 목표 달성!', '별나라까지 함께 날아가자!'] },
+      { id: 'trex', name: '티라노', emoji: '🦖', zone: 'space', color: 0x22c55e, lines: ['크아앙! 공룡 파워로 뭐든 해낸다!', '쿵쿵쿵! 씩씩한 발걸음 최고!', '오늘의 챔피언은 바로 너야!'] },
+      { id: 'brachio', name: '브라키오', emoji: '🦕', zone: 'space', color: 0x14b8a6, lines: ['긴 목으로 저 멀리 꿈을 바라보자!', '구름 위까지 닿을 만큼 성장했네!', '다정하고 든든한 공룡 친구야!'] },
+      { id: 'alien', name: '에일리언', emoji: '👾', zone: 'space', color: 0x84cc16, lines: ['삐뽀삐뽀~ 지구 어린이 정말 대단해!', '신기하고 재미난 상상이 가득!', '우주 최고 모범생으로 임명합니다!'] },
+      { id: 'eagle', name: '독수리', emoji: '🦅', zone: 'space', color: 0x7c2d12, lines: ['넓은 날개를 펴고 높이 날아오르자!', '매서운 집중력으로 단숨에 해결!', '하늘 끝까지 응원할게!'] },
+      { id: 'bat', name: '박쥐', emoji: '🦇', zone: 'space', color: 0x6d28d9, lines: ['펄럭펄럭~ 밤하늘의 신비한 친구!', '어려운 수수께끼도 척척 풀어내네!', '멋진 공중제비 한 바퀴 휙!'] },
+      { id: 'unicorn', name: '유니콘', emoji: '🦄', zone: 'candy', color: 0xec4899, lines: ['황금 뿔에서 무지개 마법이 반짝! 🌈', '꿈꾸는 대로 이루어질 거야!', '캔디 성의 축복을 너에게 줄게!'] },
+      { id: 'lion', name: '사자', emoji: '🦁', zone: 'candy', color: 0xf59e0b, lines: ['어흥! 용기 백배 백수의 왕!', '당당하고 씩씩한 모습이 멋져!', '오늘도 왕관 쓸 자격 충분해! 👑'] },
+      { id: 'elephant', name: '코끼리', emoji: '🐘', zone: 'candy', color: 0x60a5fa, lines: ['뿌우우~! 코로 축하 나팔 불어줄게!', '기억력 쑥쑥! 배운 걸 쏙쏙 저장!', '든든한 코끼리가 항상 곁에 있어!'] },
+      { id: 'swan', name: '백조', emoji: '🦢', zone: 'candy', color: 0xf8fafc, lines: ['호수 위를 미끄러지듯 우아하게!', '마음이 예쁜 너에게 박수를 보내!', '하얀 깃털처럼 빛나는 하루 보내!'] },
+      { id: 'chick', name: '병아리', emoji: '🐤', zone: 'candy', color: 0xfde047, lines: ['삐약삐약! 오늘도 기운 넘치게 출발!', '작은 노력이 모여 큰 별이 돼요!', '귀여운 병아리 응원단 출동!'] },
+      { id: 'panda', name: '판다', emoji: '🐼', zone: 'candy', color: 0x334155, lines: ['대나무 아삭아삭~ 책 읽기도 아삭아삭!', '데굴데굴 구르기 개인기 보여줄까?', '언제 봐도 사랑스러운 우리 친구!'] },
+      { id: 'koala', name: '코알라', emoji: '🐨', zone: 'candy', color: 0x9ca3af, lines: ['유칼립투스 잎처럼 상쾌한 기분!', '꼭 안아주고 싶을 만큼 기특해!', '편안하고 즐겁게 성장하자!'] },
+      { id: 'alpaca', name: '알파카', emoji: '🦙', zone: 'candy', color: 0xfde68a, lines: ['폭신폭신 구름 같은 알파카 인사!', '긴 목 빼고 칭찬 도장 기다리는 중!', '오늘 하루도 정말 반짝였어!'] },
+      { id: 'dragon', name: '드래곤', emoji: '🐉', zone: 'candy', color: 0xdc2626, lines: ['화르르! 열정 불꽃이 타오른다! 🔥', '전설의 드래곤이 너의 성장을 축하해!', '하늘을 가르는 멋진 날갯짓!'] }
+    ];
+
+    const ATTRIBUTES = ['무지개', '다이아', '불꽃', '얼음', '번개', '달빛', '황금', '은하수', '솜사탕', '별빛', '바람', '산호', '크리스탈', '오로라', '사탕', '마법', '태양', '구름', '에메랄드', '루비', '사파이어', '진주', '초코', '딸기'];
+    const TRAITS = ['용감한', '똑똑한', '다정한', '반짝이는', '든든한', '날쌘', '명랑한', '신비한', '상냥한', '씩씩한', '행복한', '포근한', '호기심많은', '재빠른', '슬기로운', '씩씩하고멋진'];
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-box');
+      if (!box) return;
+      const palette = {
+        info: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+        success: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+        warn: 'bg-amber-50 text-amber-800 border-amber-200'
+      };
+      box.className = `rounded-2xl px-4 py-3 text-sm sm:text-base font-bold border shadow-sm ${palette[type] || palette.info}`;
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        box.classList.add('hidden');
+      }, 2800);
+    }
+
+    function getActiveChild() {
+      return appState.children[appState.activeChild] || appState.children.changhyun;
+    }
+
+    function selectChild(childId) {
+      if (!appState.children[childId]) return;
+      appState.activeChild = childId;
+      saveState();
+      renderAll();
+      if (appState.activeTab === 'village') {
+        rebuildVillageCreatures();
+      }
+    }
+
+    function onDateChange(val) {
+      if (!val) return;
+      appState.activeDate = val;
+      saveState();
+      renderAll();
+    }
+
+    function addSelfTask() {
+      const input = document.getElementById('self-task-input');
+      const title = (input?.value || '').trim();
+      if (!title) {
+        showToast('스스로 해낸 일을 적어주세요!', 'warn');
+        return;
+      }
+      const child = getActiveChild();
+      const dateStr = appState.activeDate;
+      if (!child.selfTasksByDate) child.selfTasksByDate = {};
+      const list = Array.isArray(child.selfTasksByDate[dateStr]) ? child.selfTasksByDate[dateStr] : [];
+      if (list.length >= 7) {
+        showToast('스스로 한 일은 하루 최대 7개까지 추가할 수 있어요!', 'warn');
+        return;
+      }
+      list.push({
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        title
+      });
+      child.selfTasksByDate[dateStr] = list;
+      child.stars = (child.stars || 0) + 1;
+      if (input) input.value = '';
+      saveState();
+      renderAll();
+      showToast('🌱 스스로 한 일 추가 완료! (+1⭐)', 'success');
+    }
+
+    function removeSelfTask(taskId) {
+      const child = getActiveChild();
+      const dateStr = appState.activeDate;
+      const list = Array.isArray(child.selfTasksByDate?.[dateStr]) ? child.selfTasksByDate[dateStr] : [];
+      const nextList = list.filter(item => item.id !== taskId);
+      if (nextList.length === list.length) return;
+      child.selfTasksByDate[dateStr] = nextList;
+      child.stars = Math.max(0, (child.stars || 0) - 1);
+      saveState();
+      renderAll();
+    }
+
+    function claimExtraReading() {
+      const child = getActiveChild();
+      const dateStr = appState.activeDate;
+      if (!child.extraReadingDates) child.extraReadingDates = {};
+      if (!child.checkTimestamps) child.checkTimestamps = {};
+      const curVal = child.extraReadingDates[dateStr];
+      const curCount = typeof curVal === 'number' ? curVal : (curVal ? 1 : 0);
+      const nextCount = curCount + 1;
+      child.extraReadingDates[dateStr] = nextCount;
+      child.checkTimestamps[`extra_${dateStr}`] = Date.now();
+      child.stars = (child.stars || 0) + 3;
+      saveState();
+      renderAll();
+      showToast('📖 추가 독서 30분 적립 완료! (+3⭐)', 'success');
+    }
+
+    function cancelExtraReading() {
+      const child = getActiveChild();
+      const dateStr = appState.activeDate;
+      if (!child.extraReadingDates) child.extraReadingDates = {};
+      if (!child.checkTimestamps) child.checkTimestamps = {};
+      const curVal = child.extraReadingDates[dateStr];
+      const curCount = typeof curVal === 'number' ? curVal : (curVal ? 1 : 0);
+      if (curCount <= 0) return;
+      const nextCount = curCount - 1;
+      if (nextCount > 0) child.extraReadingDates[dateStr] = nextCount;
+      else delete child.extraReadingDates[dateStr];
+      child.checkTimestamps[`extra_${dateStr}`] = Date.now();
+      child.stars = Math.max(0, (child.stars || 0) - 3);
+      saveState();
+      renderAll();
+    }
+
+    function stampPraise() {
+      const child = getActiveChild();
+      const dateStr = appState.activeDate;
+      if (!child.dailyChecks[dateStr] || typeof child.dailyChecks[dateStr] !== 'object') {
+        child.dailyChecks[dateStr] = {};
+      }
+      const cur = child.dailyChecks[dateStr].praiseCount || 0;
+      child.dailyChecks[dateStr].praiseCount = cur + 1;
+      child.stars = (child.stars || 0) + 3;
+      saveState();
+      renderAll();
+      showToast('💮 칭찬 도장 쾅! (+3⭐)', 'success');
+    }
+
+    function selectWeather(w) {
+      appState.selectedWeather = w;
+      document.querySelectorAll('.weather-btn').forEach(btn => {
+        const active = btn.dataset.weather === w;
+        btn.className = active
+          ? 'weather-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-100 text-amber-900 border border-amber-300'
+          : 'weather-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200';
+      });
+      saveState();
+    }
+
+    function selectMood(m) {
+      appState.selectedMood = m;
+      document.querySelectorAll('.mood-btn').forEach(btn => {
+        const active = btn.dataset.mood === m;
+        btn.className = active
+          ? 'mood-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-100 text-indigo-900 border border-indigo-300'
+          : 'mood-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200';
+      });
+      saveState();
+    }
+
+    function saveReadingLog() {
+      const titleInput = document.getElementById('book-title-input');
+      const minInput = document.getElementById('book-minutes-input');
+      const noteInput = document.getElementById('book-note-input');
+      const title = (titleInput?.value || '').trim();
+      const minutes = Math.max(1, parseInt(minInput?.value || '0', 10) || 0);
+      const note = (noteInput?.value || '').trim();
+
+      if (!title) {
+        showToast('책 제목을 입력해 주세요!', 'warn');
+        return;
+      }
+      if (!minutes) {
+        showToast('읽은 시간(분)을 입력해 주세요!', 'warn');
+        return;
+      }
+
+      const child = getActiveChild();
+      const dateStr = appState.activeDate;
+      if (!Array.isArray(child.readings)) child.readings = [];
+      if (!Array.isArray(child.library)) child.library = [];
+
+      child.readings.unshift({
+        id: Date.now(),
+        date: dateStr,
+        title,
+        minutes,
+        note
+      });
+
+      const existingBook = child.library.find(b => b.title === title);
+      if (existingBook) {
+        existingBook.readCount = (existingBook.readCount || 1) + 1;
+        existingBook.totalMinutes = (existingBook.totalMinutes || 0) + minutes;
+        existingBook.lastDate = dateStr;
+      } else {
+        child.library.unshift({
+          title,
+          readCount: 1,
+          totalMinutes: minutes,
+          lastDate: dateStr
+        });
+      }
+
+      child.stars = (child.stars || 0) + 2;
+      if (titleInput) titleInput.value = '';
+      if (minInput) minInput.value = '';
+      if (noteInput) noteInput.value = '';
+
+      saveState();
+      renderAll();
+      showToast('📘 독서 기록 저장 & 서재 등록 완료! (+2⭐)', 'success');
+    }
+
+    function saveDiaryEntry() {
+      const titleInput = document.getElementById('diary-title-input');
+      const contentInput = document.getElementById('diary-content-input');
+      const momInput = document.getElementById('mom-comment-input');
+      const title = (titleInput?.value || '').trim();
+      const content = (contentInput?.value || '').trim();
+      const momComment = (momInput?.value || '').trim();
+
+      if (!title && !content) {
+        showToast('일기 제목이나 내용을 적어주세요!', 'warn');
+        return;
+      }
+
+      const child = getActiveChild();
+      const dateStr = appState.activeDate;
+      if (!Array.isArray(child.diaries)) child.diaries = [];
+
+      child.diaries.unshift({
+        id: Date.now(),
+        date: dateStr,
+        weather: appState.selectedWeather || '☀️ 맑음',
+        mood: appState.selectedMood || '😄 신나요',
+        title: title || `${dateStr}의 일기`,
+        content,
+        momComment
+      });
+
+      child.stars = (child.stars || 0) + 2;
+      if (titleInput) titleInput.value = '';
+      if (contentInput) contentInput.value = '';
+      if (momInput) momInput.value = '';
+
+      saveState();
+      renderAll();
+      showToast('✏️ 일기 저장 완료! (+2⭐)', 'success');
+    }
+
+    function updateVillageTheme() {
+      if (!threeCtx.initialized || !threeCtx.scene) return;
+      const zone = appState.villageZone || 'all';
+      const themes = {
+        all: { bg: 0xdbeafe, ground: 0x86efac },
+        forest: { bg: 0xdcfce7, ground: 0x4ade80 },
+        beach: { bg: 0xe0f2fe, ground: 0xfde68a },
+        space: { bg: 0x1e1b4b, ground: 0x312e81 },
+        candy: { bg: 0xfce7f3, ground: 0xfbcfe8 }
+      };
+      const t = themes[zone] || themes.all;
+      threeCtx.scene.background = new THREE.Color(t.bg);
+      if (threeCtx.groundMesh && threeCtx.groundMesh.material) {
+        threeCtx.groundMesh.material.color.setHex(t.ground);
+      }
+    }
+
+    function initThreeVillage() {
+      const wrap = document.getElementById('village-canvas-wrap');
+      if (!wrap || typeof THREE === 'undefined') return;
+      if (threeCtx.initialized) {
+        const w = wrap.clientWidth || 640;
+        const h = wrap.clientHeight || 400;
+        threeCtx.renderer.setSize(w, h);
+        threeCtx.camera.aspect = w / h;
+        threeCtx.camera.updateProjectionMatrix();
+        return;
+      }
+
+      const width = wrap.clientWidth || 640;
+      const height = wrap.clientHeight || 400;
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xdbeafe);
+
+      const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 120);
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      wrap.innerHTML = '';
+      wrap.appendChild(renderer.domElement);
+
+      const hemiLight = new THREE.HemisphereLight(0xffffff, 0x94a3b8, 1.05);
+      hemiLight.position.set(0, 20, 0);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+      dirLight.position.set(8, 14, 10);
+      scene.add(dirLight);
+
+      const groundGeo = new THREE.CircleGeometry(11, 36);
+      const groundMat = new THREE.MeshStandardMaterial({ color: 0x86efac, roughness: 0.85 });
+      const groundMesh = new THREE.Mesh(groundGeo, groundMat);
+      groundMesh.rotation.x = -Math.PI / 2;
+      scene.add(groundMesh);
+
+      const creatureGroup = new THREE.Group();
+      scene.add(creatureGroup);
+
+      threeCtx.scene = scene;
+      threeCtx.camera = camera;
+      threeCtx.renderer = renderer;
+      threeCtx.groundMesh = groundMesh;
+      threeCtx.creatureGroup = creatureGroup;
+      threeCtx.raycaster = new THREE.Raycaster();
+      threeCtx.pointer = new THREE.Vector2();
+      threeCtx.initialized = true;
+
+      const updateCam = () => {
+        const sinX = Math.sin(threeCtx.camAngleX);
+        const cosX = Math.cos(threeCtx.camAngleX);
+        camera.position.set(
+          threeCtx.camRadius * sinX * Math.sin(threeCtx.camAngleY),
+          threeCtx.camRadius * cosX,
+          threeCtx.camRadius * sinX * Math.cos(threeCtx.camAngleY)
+        );
+        camera.lookAt(0, 0.9, 0);
+      };
+      updateCam();
+
+      const dom = renderer.domElement;
+      dom.addEventListener('pointerdown', e => {
+        threeCtx.isDragging = true;
+        threeCtx.prevPointerX = e.clientX;
+        threeCtx.prevPointerY = e.clientY;
+        threeCtx.dragDistance = 0;
+      });
+
+      window.addEventListener('pointermove', e => {
+        if (!threeCtx.isDragging) return;
+        const dx = e.clientX - threeCtx.prevPointerX;
+        const dy = e.clientY - threeCtx.prevPointerY;
+        threeCtx.dragDistance += Math.hypot(dx, dy);
+        threeCtx.prevPointerX = e.clientX;
+        threeCtx.prevPointerY = e.clientY;
+        threeCtx.camAngleY -= dx * 0.008;
+        threeCtx.camAngleX = Math.max(0.22, Math.min(1.25, threeCtx.camAngleX - dy * 0.008));
+        updateCam();
+      });
+
+      window.addEventListener('pointerup', e => {
+        const wasClick = threeCtx.isDragging && threeCtx.dragDistance < 7;
+        threeCtx.isDragging = false;
+        if (!wasClick || appState.activeTab !== 'village') return;
+
+        const rect = dom.getBoundingClientRect();
+        threeCtx.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        threeCtx.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        threeCtx.raycaster.setFromCamera(threeCtx.pointer, camera);
+
+        const hits = threeCtx.raycaster.intersectObjects(threeCtx.creatureGroup.children, true);
+        if (hits.length > 0) {
+          let hitObj = hits[0].object;
+          while (hitObj.parent && hitObj.parent !== threeCtx.creatureGroup) {
+            hitObj = hitObj.parent;
+          }
+          const meta = threeCtx.creaturesMeta.find(m => m.mesh === hitObj);
+          if (meta) {
+            const perf = triggerCreaturePerformance(meta);
+            const banner = document.getElementById('village-action-banner');
+            if (banner) {
+              banner.textContent = `💬 ${meta.label}: "${perf.line}" (${perf.actionName}!)`;
+            }
+          }
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        if (!threeCtx.initialized || appState.activeTab !== 'village') return;
+        const w = wrap.clientWidth || 640;
+        const h = wrap.clientHeight || 400;
+        renderer.setSize(w, h);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+      });
+
+      let lastTime = performance.now();
+      const animate = now => {
+        threeCtx.animId = requestAnimationFrame(animate);
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        threeCtx.creaturesMeta.forEach(meta => {
+          meta.phase += dt * 3.5;
+
+          if (meta.bubbleSprite) {
+            meta.bubbleSprite.quaternion.copy(camera.quaternion);
+            meta.speechTimer -= dt;
+            if (meta.speechTimer <= 0) {
+              meta.mesh.remove(meta.bubbleSprite);
+              if (meta.bubbleSprite.material.map) meta.bubbleSprite.material.map.dispose();
+              meta.bubbleSprite.material.dispose();
+              meta.bubbleSprite = null;
+            }
+          } else {
+            meta.autoTalkCooldown -= dt;
+            if (meta.autoTalkCooldown <= 0) {
+              meta.autoTalkCooldown = 7 + Math.random() * 6;
+              const sp = SPECIES_LIST.find(s => s.id === meta.speciesId) || SPECIES_LIST[0];
+              const pool = sp.lines || ['안녕! 반가워! ✨'];
+              const line = pool[Math.floor(Math.random() * pool.length)];
+              const sprite = createSpeechBubbleSprite(line);
+              meta.mesh.add(sprite);
+              meta.bubbleSprite = sprite;
+              meta.speechTimer = 3.0;
+            }
+          }
+
+          if (meta.actionTimer > 0) {
+            meta.actionTimer -= dt;
+            const p = 1 - Math.max(0, meta.actionTimer / 1.8);
+            if (meta.actionType === 0) {
+              meta.mesh.position.y = Math.abs(Math.sin(p * Math.PI * 2)) * 1.1;
+              meta.mesh.rotation.y += dt * 10;
+            } else if (meta.actionType === 1) {
+              meta.mesh.position.y = Math.abs(Math.sin(meta.phase * 2)) * 0.35;
+              meta.mesh.rotation.z = Math.sin(meta.phase * 2.5) * 0.25;
+            } else if (meta.actionType === 2) {
+              meta.mesh.position.y = Math.sin(p * Math.PI) * 1.25;
+              meta.mesh.rotation.x = p * Math.PI * 2;
+            } else if (meta.actionType === 3) {
+              meta.mesh.position.y = Math.abs(Math.sin(p * Math.PI * 3)) * 0.85;
+            } else {
+              meta.mesh.rotation.y = Math.sin(meta.phase * 3) * 0.55;
+            }
+            if (meta.actionTimer <= 0) {
+              meta.mesh.position.y = 0;
+              meta.mesh.rotation.x = 0;
+              meta.mesh.rotation.z = 0;
+            }
+          } else {
+            const dx = meta.targetX - meta.mesh.position.x;
+            const dz = meta.targetZ - meta.mesh.position.z;
+            const dist = Math.hypot(dx, dz);
+            if (dist < 0.35) {
+              meta.targetX = (Math.random() - 0.5) * 8.5;
+              meta.targetZ = (Math.random() - 0.5) * 8.5;
+            } else {
+              const step = Math.min(dist, meta.speed * dt);
+              meta.mesh.position.x += (dx / dist) * step;
+              meta.mesh.position.z += (dz / dist) * step;
+              meta.mesh.position.y = Math.abs(Math.sin(meta.phase)) * 0.14;
+              const desiredYaw = Math.atan2(dx, dz);
+              meta.mesh.rotation.y = desiredYaw + (meta.isCrab ? Math.PI / 2 : 0);
+            }
+          }
+        });
+
+        renderer.render(scene, camera);
+      };
+      threeCtx.animId = requestAnimationFrame(animate);
+    }
+
+    function openPartnerModal() {
+      const modal = document.getElementById('partner-modal');
+      const nameInput = document.getElementById('partner-name-input');
+      const grid = document.getElementById('partner-picker-grid');
+      if (!modal || !grid) return;
+
+      const child = getActiveChild();
+      const cfg = CHILD_CONFIGS[appState.activeChild];
+      const curPartner = child.partner || cfg.partnerDefault;
+      if (nameInput) nameInput.value = curPartner.name || cfg.partnerDefault.name;
+
+      grid.innerHTML = SPECIES_LIST.map(sp => {
+        const selected = curPartner.emoji === sp.emoji;
+        return `
+          <button type="button" onclick="choosePartnerSpecies('${sp.id}')" class="p-2.5 rounded-2xl border text-center flex flex-col items-center justify-center gap-1 transition ${
+            selected ? 'bg-purple-100 border-purple-500 ring-2 ring-purple-300' : 'bg-slate-50 border-slate-200 hover:bg-purple-50/60'
+          }">
+            <span class="text-2xl sm:text-3xl">${sp.emoji}</span>
+            <span class="text-xs sm:text-sm font-extrabold text-slate-800 truncate w-full">${sp.name}</span>
+          </button>
+        `;
+      }).join('');
+
+      modal.classList.remove('hidden');
+    }
+
+    function closePartnerModal() {
+      const modal = document.getElementById('partner-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function rotateVillageStage() {
+      dexUiState.stageSeed += 1;
+      rebuildVillageCreatures();
+      showToast('🔄 다른 친구들이 마을 광장에 놀러 나왔어요!', 'info');
+    }
+
+    function toggleFavoriteCreature(creatureId) {
+      const child = getActiveChild();
+      const target = (child.creatures || []).find(c => c.id === creatureId);
+      if (!target) return;
+      target.favorite = !target.favorite;
+      saveState();
+      renderAll();
+      if (appState.activeTab === 'village') rebuildVillageCreatures();
+      showToast(
+        target.favorite
+          ? `⭐ ${target.trait} ${target.attr} ${target.speciesName}을(를) 대표 친구로 고정했어요!`
+          : '대표 친구 고정을 해제했어요.',
+        'info'
+      );
+    }
+
+    function updateDexFilter(patch) {
+      if (typeof patch.search === 'string') {
+        dexUiState.search = patch.search.trim().toLowerCase();
+      }
+      if (typeof patch.sortBy === 'string') {
+        dexUiState.sortBy = patch.sortBy;
+      }
+      dexUiState.page = 1;
+      renderAll();
+    }
+
+    function toggleDexOnlyFavorites() {
+      dexUiState.onlyFavorites = !dexUiState.onlyFavorites;
+      dexUiState.page = 1;
+      const btn = document.getElementById('dex-fav-filter-btn');
+      if (btn) {
+        btn.className = dexUiState.onlyFavorites
+          ? 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-100 text-amber-900 border border-amber-300 transition'
+          : 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 text-slate-700 border border-slate-200 transition';
+      }
+      renderAll();
+    }
+
+    function setDexPage(nextPage) {
+      dexUiState.page = Math.max(1, nextPage);
+      renderAll();
+    }
+
+    function summonNewCreature() {
+      const child = getActiveChild();
+      if ((child.stars || 0) < 5) {
+        showToast('별이 5개 필요해요! 약속과 독서로 별을 모아보세요.', 'warn');
+        return;
+      }
+      child.stars -= 5;
+      const zone = appState.villageZone || 'all';
+      const pool = zone === 'all' ? SPECIES_LIST : SPECIES_LIST.filter(s => s.zone === zone);
+      const sp = pool[Math.floor(Math.random() * pool.length)] || SPECIES_LIST[0];
+      const attr = ATTRIBUTES[Math.floor(Math.random() * ATTRIBUTES.length)];
+      const trait = TRAITS[Math.floor(Math.random() * TRAITS.length)];
+
+      if (!child.creatures) child.creatures = [];
+      const existing = child.creatures.find(c => c.speciesId === sp.id && c.attr === attr && c.trait === trait);
+      if (existing) {
+        existing.level = (existing.level || 1) + 1;
+        existing.summonCount = (existing.summonCount || 1) + 1;
+        saveState();
+        renderAll();
+        rebuildVillageCreatures();
+        showToast(`🎉 ${sp.emoji} ${trait} ${attr} ${sp.name}이(가) Lv.${existing.level}(으)로 성장했어요!`, 'success');
+      } else {
+        child.creatures.unshift({
+          id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          speciesId: sp.id,
+          speciesName: sp.name,
+          emoji: sp.emoji,
+          zone: sp.zone,
+          attr,
+          trait,
+          level: 1,
+          summonCount: 1,
+          favorite: false
+        });
+        saveState();
+        renderAll();
+        rebuildVillageCreatures();
+        showToast(`✨ 새 친구 ${sp.emoji} ${trait} ${attr} ${sp.name} 소환 완료!`, 'success');
+      }
+    }
+
+    function setVillageZone(zone) {
+      appState.villageZone = zone;
+      document.querySelectorAll('.zone-btn').forEach(btn => {
+        const active = btn.dataset.zone === zone;
+        btn.className = active
+          ? 'zone-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white'
+          : 'zone-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700';
+      });
+      saveState();
+      updateVillageTheme();
+      rebuildVillageCreatures();
+      renderAll();
+    }
+
+    function createSpeechBubbleSprite(text) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 768;
+      canvas.height = 220;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.98)';
+      ctx.strokeStyle = '#4f46e5';
+      ctx.lineWidth = 10;
+      const x = 18, y = 16, w = 732, h = 152, r = 36;
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + w / 2 + 24, y + h);
+      ctx.lineTo(x + w / 2, y + h + 34);
+      ctx.lineTo(x + w / 2 - 24, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '900 44px "Noto Sans KR", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const clipped = text.length > 18 ? `${text.slice(0, 17)}…` : text;
+      ctx.fillText(clipped, canvas.width / 2, y + h / 2);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(4.8, 1.4, 1);
+      sprite.position.set(0, 3.05, 0);
+      sprite.renderOrder = 999;
+      return sprite;
+    }
+
+    function triggerCreaturePerformance(meta, forcedActionType = null) {
+      const sp = SPECIES_LIST.find(s => s.id === meta.speciesId) || SPECIES_LIST[0];
+      const pool = sp.lines || ['안녕! 반가워! ✨', '오늘도 최고야!', '신나는 모험을 떠나자!'];
+      const line = pool[Math.floor(Math.random() * pool.length)];
+
+      if (meta.bubbleSprite) {
+        meta.mesh.remove(meta.bubbleSprite);
+        if (meta.bubbleSprite.material.map) meta.bubbleSprite.material.map.dispose();
+        meta.bubbleSprite.material.dispose();
+        meta.bubbleSprite = null;
+      }
+
+      const sprite = createSpeechBubbleSprite(line);
+      meta.mesh.add(sprite);
+      meta.bubbleSprite = sprite;
+      meta.speechText = line;
+      meta.speechTimer = 3.8;
+
+      const actionNames = ['빙그르르 회오리 점프', '신나는 리듬 댄스', '공중제비 앞구르기', '폴짝폴짝 만세 점프', '엉덩이 흔들흔들 인사'];
+      const chosenType = forcedActionType !== null ? forcedActionType : Math.floor(Math.random() * actionNames.length);
+      meta.actionType = chosenType;
+      meta.actionTimer = 1.8;
+
+      return { line, actionName: actionNames[chosenType] };
+    }
+
+    function cheerAllCreatures() {
+      if (!threeCtx.creaturesMeta.length) {
+        showToast('마을에 소환된 친구가 아직 없어요! 별 5개로 소환해 보세요.', 'warn');
+        return;
+      }
+      threeCtx.creaturesMeta.forEach((meta, idx) => {
+        triggerCreaturePerformance(meta, idx % 5);
+      });
+      const banner = document.getElementById('village-action-banner');
+      if (banner) {
+        banner.textContent = `🎉 마을 친구 ${threeCtx.creaturesMeta.length}마리가 다 함께 인사와 춤을 추고 있어요!`;
+      }
+    }
+
+    function choosePartnerSpecies(speciesId) {
+      const sp = SPECIES_LIST.find(s => s.id === speciesId);
+      if (!sp) return;
+      const child = getActiveChild();
+      const cfg = CHILD_CONFIGS[appState.activeChild];
+      const nameInput = document.getElementById('partner-name-input');
+      const typedName = (nameInput?.value || '').trim();
+      child.partner = {
+        ...(child.partner || cfg.partnerDefault),
+        speciesId: sp.id,
+        emoji: sp.emoji,
+        name: typedName || sp.name
+      };
+      child.partnerUpdatedAt = Date.now();
+      saveState();
+      renderAll();
+      openPartnerModal();
+      showToast(`${sp.emoji} 단짝 캐릭터를 '${child.partner.name}'(으)로 선택했어요!`, 'success');
+    }
+
+    function savePartnerName() {
+      const nameInput = document.getElementById('partner-name-input');
+      const nextName = (nameInput?.value || '').trim();
+      if (!nextName) {
+        showToast('단짝 이름을 입력해 주세요!', 'warn');
+        return;
+      }
+      const child = getActiveChild();
+      const cfg = CHILD_CONFIGS[appState.activeChild];
+      child.partner = {
+        ...(child.partner || cfg.partnerDefault),
+        name: nextName
+      };
+      child.partnerUpdatedAt = Date.now();
+      saveState();
+      renderAll();
+      closePartnerModal();
+      showToast(`💖 단짝 이름이 '${nextName}'(으)로 변경되었어요!`, 'success');
+    }
+
+    function toggleMomSubjectTask(subj) {
+      const child = getActiveChild();
+      const dateStr = appState.activeDate;
+      const key = `mom_${dateStr}_${subj}`;
+      const nextVal = !child.dailyChecks[key];
+      child.dailyChecks[key] = nextVal;
+      if (!child.checkTimestamps) child.checkTimestamps = {};
+      child.checkTimestamps[key] = Date.now();
+      child.stars = Math.max(0, (child.stars || 0) + (nextVal ? 2 : -2));
+      saveState();
+      renderAll();
+    }
+
+    function toggleDailyTask(taskKey) {
+      const child = getActiveChild();
+      const dateStr = appState.activeDate;
+      if (!child.dailyChecks[dateStr] || typeof child.dailyChecks[dateStr] !== 'object') {
+        child.dailyChecks[dateStr] = {};
+      }
+      if (!child.checkTimestamps) child.checkTimestamps = {};
+      const nextVal = !child.dailyChecks[dateStr][taskKey];
+      child.dailyChecks[dateStr][taskKey] = nextVal;
+      child.checkTimestamps[`${dateStr}_${taskKey}`] = Date.now();
+      child.stars = Math.max(0, (child.stars || 0) + (nextVal ? 1 : -1));
+      saveState();
+      renderAll();
+    }
+
+    function switchTab(tabName) {
+      appState.activeTab = tabName;
+      const tabs = ['planner', 'reading', 'diary', 'library', 'calendar', 'village'];
+      tabs.forEach(t => {
+        const panel = document.getElementById(`panel-${t}`);
+        const btn = document.getElementById(`tab-${t}`);
+        if (panel) panel.classList.toggle('hidden', t !== tabName);
+        if (btn) {
+          btn.className = t === tabName
+            ? 'tab-btn active px-3.5 py-2 rounded-xl text-sm sm:text-base font-extrabold transition'
+            : 'tab-btn px-3.5 py-2 rounded-xl text-sm sm:text-base font-extrabold text-slate-600 hover:bg-slate-100 transition';
+        }
+      });
+
+      if (tabName === 'village') {
+        setTimeout(() => {
+          initThreeVillage();
+          updateVillageTheme();
+          rebuildVillageCreatures();
+        }, 40);
+      }
+      saveState();
+      renderAll();
+    }
+
+    function buildCreature3DMesh(creature) {
+      const sp = SPECIES_LIST.find(s => s.id === creature.speciesId) || SPECIES_LIST[0];
+      const root = new THREE.Group();
+      const baseColor = sp.color || 0x6366f1;
+      const bodyMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.45 });
+      const accentMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.4 });
+      const softPinkMat = new THREE.MeshStandardMaterial({ color: 0xf9a8d4, roughness: 0.4 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.3 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
+      const orangeMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 });
+      const maneMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.55 });
+      const cyanMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.35 });
+      const redMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 });
+      const mintMat = new THREE.MeshStandardMaterial({ color: 0x6ee7b7, roughness: 0.4 });
+
+      const addEyes = (y, z, xSpread = 0.16, r = 0.06, eyeMat = darkMat) => {
+        [-xSpread, xSpread].forEach(ex => {
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 8), eyeMat);
+          eye.position.set(ex, y, z);
+          root.add(eye);
+        });
+      };
+
+      const addFourLegs = (xOff, zOff, h, r, legMat = bodyMat) => {
+        [[-xOff, zOff], [xOff, zOff], [-xOff, -zOff], [xOff, -zOff]].forEach(([lx, lz]) => {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.9, h, 8), legMat);
+          leg.position.set(lx, h * 0.5, lz);
+          root.add(leg);
+        });
+      };
+
+      switch (sp.id) {
+        case 'bear': {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 16), bodyMat);
+          body.position.y = 0.64;
+          root.add(body);
+          const belly = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 14), accentMat);
+          belly.scale.set(0.9, 0.95, 0.5);
+          belly.position.set(0, 0.62, 0.44);
+          root.add(belly);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 16), bodyMat);
+          head.position.set(0, 1.36, 0.08);
+          root.add(head);
+          const snout = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), accentMat);
+          snout.position.set(0, 1.28, 0.5);
+          root.add(snout);
+          [-0.32, 0.32].forEach(ex => {
+            const ear = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), bodyMat);
+            ear.position.set(ex, 1.74, 0.06);
+            root.add(ear);
+          });
+          [-0.56, 0.56].forEach(ax => {
+            const arm = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), bodyMat);
+            arm.position.set(ax, 0.72, 0.14);
+            root.add(arm);
+          });
+          addEyes(1.42, 0.5, 0.16, 0.065);
+          break;
+        }
+        case 'fox': {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.54, 16, 16), bodyMat);
+          body.scale.set(0.9, 0.95, 1.15);
+          body.position.y = 0.58;
+          root.add(body);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.44, 16, 16), bodyMat);
+          head.position.set(0, 1.26, 0.15);
+          root.add(head);
+          const muzzle = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.38, 10), whiteMat);
+          muzzle.position.set(0, 1.2, 0.62);
+          muzzle.rotation.x = Math.PI / 2;
+          root.add(muzzle);
+          [-0.24, 0.24].forEach(ex => {
+            const ear = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.44, 8), bodyMat);
+            ear.position.set(ex, 1.72, 0.12);
+            root.add(ear);
+          });
+          const tail = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 12), bodyMat);
+          tail.scale.set(0.8, 0.85, 1.5);
+          tail.position.set(0, 0.64, -0.78);
+          root.add(tail);
+          const tailTip = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 10), whiteMat);
+          tailTip.position.set(0, 0.7, -1.16);
+          root.add(tailTip);
+          addEyes(1.33, 0.54, 0.16, 0.06);
+          break;
+        }
+        case 'rabbit': {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.54, 16, 16), bodyMat);
+          body.position.y = 0.58;
+          root.add(body);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 16), bodyMat);
+          head.position.set(0, 1.24, 0.1);
+          root.add(head);
+          [-0.18, 0.18].forEach(ex => {
+            const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.78, 10), bodyMat);
+            ear.position.set(ex, 1.88, 0.06);
+            root.add(ear);
+            const inner = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.62, 8), softPinkMat);
+            inner.position.set(ex, 1.88, 0.12);
+            root.add(inner);
+          });
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), whiteMat);
+          puff.position.set(0, 0.48, -0.56);
+          root.add(puff);
+          addEyes(1.3, 0.48, 0.15, 0.06);
+          break;
+        }
+        case 'owl': {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.58, 16, 16), bodyMat);
+          body.scale.set(0.95, 1.18, 0.88);
+          body.position.y = 0.74;
+          root.add(body);
+          const belly = new THREE.Mesh(new THREE.SphereGeometry(0.44, 14, 14), accentMat);
+          belly.scale.set(0.85, 1.0, 0.5);
+          belly.position.set(0, 0.68, 0.34);
+          root.add(belly);
+          [-0.2, 0.2].forEach(ex => {
+            const ring = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 12), whiteMat);
+            ring.position.set(ex, 1.18, 0.44);
+            root.add(ring);
+            const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.25, 6), bodyMat);
+            tuft.position.set(ex * 1.2, 1.48, 0.2);
+            root.add(tuft);
+          });
+          const beak = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.22, 6), orangeMat);
+          beak.position.set(0, 1.04, 0.56);
+          beak.rotation.x = Math.PI / 2;
+          root.add(beak);
+          [-0.56, 0.56].forEach(wx => {
+            const wing = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.62, 0.36), bodyMat);
+            wing.position.set(wx, 0.74, 0);
+            root.add(wing);
+          });
+          addEyes(1.18, 0.58, 0.2, 0.075);
+          break;
+        }
+        case 'deer': {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.52, 16, 16), bodyMat);
+          body.scale.set(0.84, 0.86, 1.25);
+          body.position.set(0, 0.72, -0.05);
+          root.add(body);
+          addFourLegs(0.24, 0.36, 0.52, 0.07, bodyMat);
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.55, 10), bodyMat);
+          neck.position.set(0, 1.15, 0.35);
+          root.add(neck);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 14), bodyMat);
+          head.position.set(0, 1.48, 0.45);
+          root.add(head);
+          [-0.16, 0.16].forEach(ax => {
+            const antler = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.56, 8), accentMat);
+            antler.position.set(ax, 1.92, 0.42);
+            antler.rotation.z = ax < 0 ? 0.24 : -0.24;
+            root.add(antler);
+            const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.26, 6), accentMat);
+            branch.position.set(ax * 1.5, 1.96, 0.42);
+            branch.rotation.z = ax < 0 ? 0.85 : -0.85;
+            root.add(branch);
+          });
+          addEyes(1.52, 0.72, 0.13, 0.05);
+          break;
+        }
+        case 'butterfly': {
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.9, 10), darkMat);
+          body.position.y = 0.88;
+          root.add(body);
+          [-0.58, 0.58].forEach(wx => {
+            const topWing = new THREE.Mesh(new THREE.SphereGeometry(0.46, 12, 12), bodyMat);
+            topWing.scale.set(1.2, 1.0, 0.14);
+            topWing.position.set(wx, 1.08, -0.05);
+            root.add(topWing);
+            const botWing = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 12), accentMat);
+            botWing.scale.set(1.1, 0.95, 0.14);
+            botWing.position.set(wx * 0.85, 0.66, -0.05);
+            root.add(botWing);
+          });
+          [-0.08, 0.08].forEach(ax => {
+            const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.35, 6), darkMat);
+            ant.position.set(ax, 1.48, 0.05);
+            ant.rotation.z = ax < 0 ? 0.3 : -0.3;
+            root.add(ant);
+          });
+          addEyes(1.26, 0.1, 0.06, 0.035, whiteMat);
+          break;
+        }
+        case 'bee': {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.52, 16, 16), bodyMat);
+          body.scale.set(0.95, 0.92, 1.3);
+          body.position.y = 0.78;
+          root.add(body);
+          [-0.15, 0.18].forEach(sz => {
+            const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.51, 0.51, 0.14, 16), darkMat);
+            stripe.rotation.x = Math.PI / 2;
+            stripe.position.set(0, 0.78, sz);
+            root.add(stripe);
+          });
+          [-0.54, 0.54].forEach(wx => {
+            const wing = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 12), whiteMat);
+            wing.scale.set(1.25, 0.16, 0.75);
+            wing.position.set(wx, 1.18, -0.05);
+            root.add(wing);
+          });
+          const stinger = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.28, 8), darkMat);
+          stinger.position.set(0, 0.78, -0.78);
+          stinger.rotation.x = -Math.PI / 2;
+          root.add(stinger);
+          addEyes(0.88, 0.62, 0.16, 0.06);
+          break;
+        }
+        case 'hedgehog': {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.56, 16, 16), bodyMat);
+          body.scale.set(1.05, 0.85, 1.2);
+          body.position.y = 0.5;
+          root.add(body);
+          const face = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.45, 12), accentMat);
+          face.position.set(0, 0.48, 0.72);
+          face.rotation.x = Math.PI / 2;
+          root.add(face);
+          for (let i = 0; i < 12; i++) {
+            const ang = (i / 12) * Math.PI * 2;
+            const spike = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.34, 6), darkMat);
+            spike.position.set(Math.cos(ang) * 0.42, 0.88, Math.sin(ang) * 0.42 - 0.12);
+            spike.rotation.z = -Math.cos(ang) * 0.45;
+            spike.rotation.x = Math.sin(ang) * 0.45;
+            root.add(spike);
+          }
+          addEyes(0.58, 0.66, 0.14, 0.05);
+          break;
+        }
+        case 'squirrel': {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.48, 16, 16), bodyMat);
+          body.position.y = 0.56;
+          root.add(body);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.4, 16, 16), bodyMat);
+          head.position.set(0, 1.18, 0.12);
+          root.add(head);
+          [-0.22, 0.22].forEach(cx => {
+            const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), accentMat);
+            cheek.position.set(cx, 1.12, 0.38);
+            root.add(cheek);
+          });
+          const bigTail = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 16), bodyMat);
+          bigTail.scale.set(0.75, 1.35, 0.85);
+          bigTail.position.set(0, 0.96, -0.58);
+          root.add(bigTail);
+          addEyes(1.26, 0.48, 0.14, 0.06);
+          break;
+        }
+        case 'whale': {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.74, 16, 16), bodyMat);
+          body.scale.set(0.9, 0.82, 1.45);
+          body.position.y = 0.6;
+          root.add(body);
+          const belly = new THREE.Mesh(new THREE.SphereGeometry(0.6, 14, 14), whiteMat);
+          belly.scale.set(0.86, 0.45, 1.3);
+          belly.position.set(0, 0.4, 0.1);
+          root.add(belly);
+          [-0.64, 0.64].forEach(px => {
+            const fin = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.08, 0.26), bodyMat);
+            fin.position.set(px, 0.48, 0.22);
+            fin.rotation.z = px < 0 ? 0.35 : -0.35;
+            root.add(fin);
+          });
+          const fluke = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.12, 0.34), bodyMat);
+          fluke.position.set(0, 0.64, -1.2);
+          root.add(fluke);
+          const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.16, 0.52, 8), cyanMat);
+          spout.position.set(0, 1.38, 0.25);
+          root.add(spout);
+          addEyes(0.66, 0.84, 0.42, 0.06);
+          break;
+        }
+        case 'dolphin': {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.6, 16, 16), bodyMat);
+          body.scale.set(0.78, 0.74, 1.52);
+          body.position.y = 0.58;
+          root.add(body);
+          const snout = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.2, 0.45, 12), bodyMat);
+          snout.rotation.x = Math.PI / 2;
+          snout.position.set(0, 0.52, 0.96);
+          root.add(snout);
+          const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.52, 6), bodyMat);
+          dorsal.position.set(0, 1.12, -0.05);
+          dorsal.rotation.x = -0.4;
+          root.add(dorsal);
+          [-0.5, 0.5].forEach(px => {
+            const fin = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 0.22), bodyMat);
+            fin.position.set(px, 0.46, 0.22);
+            fin.rotation.z = px < 0 ? 0.4 : -0.4;
+            root.add(fin);
+          });
+          const fluke = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.1, 0.28), accentMat);
+          fluke.position.set(0, 0.6, -1.12);
+          root.add(fluke);
+          addEyes(0.66, 0.68, 0.32, 0.055);
+          break;
+        }
+        case 'shark': {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.64, 16, 16), bodyMat);
+          body.scale.set(0.82, 0.76, 1.5);
+          body.position.y = 0.58;
+          root.add(body);
+          const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.72, 5), bodyMat);
+          dorsal.position.set(0, 1.22, -0.02);
+          dorsal.rotation.x = -0.32;
+          root.add(dorsal);
+          [-0.56, 0.56].forEach(px => {
+            const fin = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.08, 0.24), bodyMat);
+            fin.position.set(px, 0.46, 0.2);
+            fin.rotation.z = px < 0 ? 0.42 : -0.42;
+            root.add(fin);
+          });
+          const vTail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.82, 0.34), bodyMat);
+          vTail.position.set(0, 0.68, -1.16);
+          root.add(vTail);
+          const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.12, 0.36), whiteMat);
+          jaw.position.set(0, 0.44, 0.78);
+          root.add(jaw);
+          addEyes(0.68, 0.74, 0.34, 0.06);
+          break;
+        }
+        case 'turtle': {
+          const shell = new THREE.Mesh(new THREE.SphereGeometry(0.66, 16, 16), bodyMat);
+          shell.scale.set(1.05, 0.62, 1.15);
+          shell.position.y = 0.52;
+          root.add(shell);
+          const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.7, 0.12, 16), accentMat);
+          rim.scale.set(1.02, 1, 1.12);
+          rim.position.y = 0.34;
+          root.add(rim);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 14), accentMat);
+          head.position.set(0, 0.48, 0.82);
+          root.add(head);
+          addFourLegs(0.44, 0.42, 0.34, 0.14, accentMat);
+          addEyes(0.56, 1.04, 0.12, 0.05);
+          break;
+        }
+        case 'octopus': {
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 16), bodyMat);
+          head.scale.set(0.95, 1.12, 0.95);
+          head.position.y = 0.84;
+          root.add(head);
+          for (let i = 0; i < 6; i++) {
+            const ang = (i / 6) * Math.PI * 2;
+            const tentacle = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.06, 0.58, 8), bodyMat);
+            tentacle.position.set(Math.cos(ang) * 0.46, 0.28, Math.sin(ang) * 0.46);
+            tentacle.rotation.z = Math.cos(ang) * -0.58;
+            tentacle.rotation.x = Math.sin(ang) * 0.58;
+            root.add(tentacle);
+          }
+          addEyes(0.8, 0.56, 0.18, 0.07);
+          break;
+        }
+        case 'crab': {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.6, 16, 16), bodyMat);
+          body.scale.set(1.25, 0.55, 0.92);
+          body.position.y = 0.46;
+          root.add(body);
+          [-0.68, 0.68].forEach(cx => {
+            const claw = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), accentMat);
+            claw.scale.set(1.1, 0.85, 1.3);
+            claw.position.set(cx, 0.58, 0.52);
+            root.add(claw);
+          });
+          [-0.55, 0.55].forEach(sx => {
+            [-0.25, 0, 0.25].forEach(sz => {
+              const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.45, 8), bodyMat);
+              leg.position.set(sx * 1.25, 0.22, sz);
+              leg.rotation.z = sx < 0 ? 0.65 : -0.65;
+              root.add(leg);
+            });
+          });
+          addEyes(0.74, 0.35, 0.22, 0.06);
+          break;
+        }
+        case 'penguin': {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.56, 16, 16), bodyMat);
+          body.scale.set(0.95, 1.25, 0.9);
+          body.position.y = 0.72;
+          root.add(body);
+          const belly = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 14), whiteMat);
+          belly.scale.set(0.88, 1.15, 0.65);
+          belly.position.set(0, 0.68, 0.24);
+          root.add(belly);
+          const beak = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.32, 8), orangeMat);
+          beak.position.set(0, 1.12, 0.54);
+          beak.rotation.x = Math.PI / 2;
+          root.add(beak);
+          [-0.56, 0.56].forEach(wx => {
+            const flipper = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.58, 0.24), bodyMat);
+            flipper.position.set(wx, 0.74, 0.04);
+            flipper.rotation.z = wx < 0 ? 0.32 : -0.32;
+            root.add(flipper);
+          });
+          [-0.22, 0.22].forEach(fx => {
+            const foot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.1, 0.34), orangeMat);
+            foot.position.set(fx, 0.06, 0.14);
+            root.add(foot);
+          });
+          addEyes(1.2, 0.44, 0.16, 0.06);
+          break;
+        }
+        case 'seal': {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.58, 16, 16), bodyMat);
+          body.scale.set(0.92, 0.85, 1.38);
+          body.position.y = 0.52;
+          root.add(body);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.4, 14, 14), bodyMat);
+          head.position.set(0, 0.88, 0.55);
+          root.add(head);
+          const snout = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), whiteMat);
+          snout.position.set(0, 0.82, 0.88);
+          root.add(snout);
+          [-0.54, 0.54].forEach(fx => {
+            const flipper = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.08, 0.24), bodyMat);
+            flipper.position.set(fx, 0.25, 0.3);
+            flipper.rotation.z = fx < 0 ? 0.3 : -0.3;
+            root.add(flipper);
+          });
+          addEyes(0.96, 0.84, 0.15, 0.06);
+          break;
+        }
+        case 'flamingo': {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 16), bodyMat);
+          body.scale.set(0.86, 0.82, 1.2);
+          body.position.set(0, 0.88, -0.05);
+          root.add(body);
+          [-0.16, 0.16].forEach(lx => {
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.82, 8), orangeMat);
+            leg.position.set(lx, 0.41, 0);
+            root.add(leg);
+          });
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.15, 1.0, 12), bodyMat);
+          neck.position.set(0, 1.52, 0.32);
+          neck.rotation.x = 0.15;
+          root.add(neck);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), bodyMat);
+          head.position.set(0, 2.02, 0.42);
+          root.add(head);
+          const beak = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.28, 8), darkMat);
+          beak.position.set(0, 1.95, 0.66);
+          beak.rotation.x = 1.9;
+          root.add(beak);
+          addEyes(2.06, 0.58, 0.1, 0.045);
+          break;
+        }
+        case 'spacecat': {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.54, 16, 16), bodyMat);
+          body.position.y = 0.58;
+          root.add(body);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 16), bodyMat);
+          head.position.set(0, 1.26, 0.1);
+          root.add(head);
+          [-0.22, 0.22].forEach(ex => {
+            const ear = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.36, 8), accentMat);
+            ear.position.set(ex, 1.66, 0.1);
+            root.add(ear);
+          });
+          const helmet = new THREE.Mesh(
+            new THREE.SphereGeometry(0.56, 16, 16),
+            new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.35 })
+          );
+          helmet.position.set(0, 1.3, 0.12);
+          root.add(helmet);
+          addEyes(1.32, 0.48, 0.15, 0.06);
+          break;
+        }
+        case 'robot': {
+          const torso = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.86, 0.68), bodyMat);
+          torso.position.y = 0.74;
+          root.add(torso);
+          const panel = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.38, 0.06), accentMat);
+          panel.position.set(0, 0.78, 0.36);
+          root.add(panel);
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.56, 0.6), accentMat);
+          head.position.y = 1.5;
+          root.add(head);
+          const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.32, 8), darkMat);
+          ant.position.set(0, 1.92, 0);
+          root.add(ant);
+          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), redMat);
+          bulb.position.set(0, 2.1, 0);
+          root.add(bulb);
+          [-0.56, 0.56].forEach(ax => {
+            const arm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.56, 0.18), darkMat);
+            arm.position.set(ax, 0.76, 0);
+            root.add(arm);
+          });
+          addEyes(1.54, 0.33, 0.16, 0.065, cyanMat);
+          break;
+        }
+        case 'ufo': {
+          const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.58, 0.28, 20), bodyMat);
+          saucer.position.y = 0.86;
+          root.add(saucer);
+          const dome = new THREE.Mesh(new THREE.SphereGeometry(0.44, 16, 16), cyanMat);
+          dome.position.y = 1.06;
+          root.add(dome);
+          for (let i = 0; i < 6; i++) {
+            const ang = (i / 6) * Math.PI * 2;
+            const light = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), accentMat);
+            light.position.set(Math.cos(ang) * 0.72, 0.84, Math.sin(ang) * 0.72);
+            root.add(light);
+          }
+          break;
+        }
+        case 'rocket': {
+          const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.46, 1.35, 16), whiteMat);
+          hull.position.y = 0.92;
+          root.add(hull);
+          const nose = new THREE.Mesh(new THREE.ConeGeometry(0.37, 0.56, 16), redMat);
+          nose.position.y = 1.86;
+          root.add(nose);
+          const windowGlass = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), cyanMat);
+          windowGlass.position.set(0, 1.15, 0.36);
+          root.add(windowGlass);
+          for (let i = 0; i < 3; i++) {
+            const ang = (i / 3) * Math.PI * 2;
+            const fin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.45, 0.36), bodyMat);
+            fin.position.set(Math.cos(ang) * 0.46, 0.48, Math.sin(ang) * 0.46);
+            fin.rotation.y = -ang;
+            root.add(fin);
+          }
+          const flame = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.4, 10), orangeMat);
+          flame.position.y = 0.14;
+          flame.rotation.x = Math.PI;
+          root.add(flame);
+          break;
+        }
+        case 'trex': {
+          const torso = new THREE.Mesh(new THREE.SphereGeometry(0.6, 16, 16), bodyMat);
+          torso.scale.set(0.95, 1.1, 1.0);
+          torso.position.set(0, 0.68, 0);
+          root.add(torso);
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.55, 0.85), bodyMat);
+          head.position.set(0, 1.38, 0.25);
+          root.add(head);
+          const belly = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 12), accentMat);
+          belly.position.set(0, 0.62, 0.28);
+          root.add(belly);
+          const tail = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.05, 8), bodyMat);
+          tail.position.set(0, 0.58, -0.82);
+          tail.rotation.x = -1.15;
+          root.add(tail);
+          [-0.28, 0.28].forEach(lx => {
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.45, 10), bodyMat);
+            leg.position.set(lx, 0.22, 0.05);
+            root.add(leg);
+          });
+          addEyes(1.46, 0.68, 0.22, 0.06);
+          break;
+        }
+        case 'brachio': {
+          const torso = new THREE.Mesh(new THREE.SphereGeometry(0.66, 16, 16), bodyMat);
+          torso.scale.set(0.95, 0.9, 1.32);
+          torso.position.set(0, 0.66, -0.05);
+          root.add(torso);
+          addFourLegs(0.32, 0.42, 0.46, 0.13, bodyMat);
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 1.18, 12), bodyMat);
+          neck.position.set(0, 1.42, 0.44);
+          neck.rotation.x = 0.22;
+          root.add(neck);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 14), bodyMat);
+          head.position.set(0, 2.02, 0.6);
+          root.add(head);
+          const tail = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.0, 8), bodyMat);
+          tail.position.set(0, 0.56, -0.95);
+          tail.rotation.x = -1.25;
+          root.add(tail);
+          addEyes(2.06, 0.8, 0.12, 0.05);
+          break;
+        }
+        case 'alien': {
+          const head = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.64, 0.56), bodyMat);
+          head.position.y = 1.02;
+          root.add(head);
+          [-0.28, 0.28].forEach(ax => {
+            const ear = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, 0.14), accentMat);
+            ear.position.set(ax, 1.48, 0);
+            root.add(ear);
+          });
+          [-0.58, 0.58].forEach(armX => {
+            const arm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.48, 0.2), bodyMat);
+            arm.position.set(armX, 0.72, 0);
+            root.add(arm);
+          });
+          [-0.24, 0.24].forEach(lx => {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.42, 0.22), bodyMat);
+            leg.position.set(lx, 0.32, 0);
+            root.add(leg);
+          });
+          addEyes(1.06, 0.3, 0.22, 0.08, darkMat);
+          break;
+        }
+        case 'eagle': {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.54, 16, 16), bodyMat);
+          body.scale.set(0.92, 1.15, 0.9);
+          body.position.y = 0.72;
+          root.add(body);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 16), whiteMat);
+          head.position.set(0, 1.34, 0.1);
+          root.add(head);
+          const beak = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.34, 8), accentMat);
+          beak.position.set(0, 1.3, 0.52);
+          beak.rotation.x = Math.PI / 2;
+          root.add(beak);
+          [-0.72, 0.72].forEach(wx => {
+            const wing = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.45, 0.1), bodyMat);
+            wing.position.set(wx, 0.88, -0.04);
+            wing.rotation.z = wx < 0 ? 0.2 : -0.2;
+            root.add(wing);
+          });
+          addEyes(1.38, 0.44, 0.15, 0.055);
+          break;
+        }
+        case 'bat': {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.48, 16, 16), bodyMat);
+          body.position.y = 0.74;
+          root.add(body);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 16), bodyMat);
+          head.position.set(0, 1.28, 0.1);
+          root.add(head);
+          [-0.2, 0.2].forEach(ex => {
+            const ear = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.44, 6), bodyMat);
+            ear.position.set(ex, 1.68, 0.1);
+            root.add(ear);
+          });
+          [-0.72, 0.72].forEach(wx => {
+            const wing = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.48, 0.08), darkMat);
+            wing.position.set(wx, 0.86, -0.05);
+            wing.rotation.z = wx < 0 ? 0.28 : -0.28;
+            root.add(wing);
+          });
+          addEyes(1.32, 0.44, 0.15, 0.06, accentMat);
+          break;
+        }
+        case 'unicorn': {
+          const torso = new THREE.Mesh(new THREE.SphereGeometry(0.56, 16, 16), softPinkMat);
+          torso.scale.set(0.85, 0.9, 1.25);
+          torso.position.set(0, 0.62, -0.05);
+          root.add(torso);
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 0.65, 12), softPinkMat);
+          neck.position.set(0, 1.15, 0.35);
+          neck.rotation.x = 0.35;
+          root.add(neck);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 16), softPinkMat);
+          head.scale.set(0.85, 0.9, 1.2);
+          head.position.set(0, 1.5, 0.55);
+          root.add(head);
+          const horn = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.48, 10), accentMat);
+          horn.position.set(0, 1.92, 0.68);
+          horn.rotation.x = 0.3;
+          root.add(horn);
+          const mane = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.85, 0.25), cyanMat);
+          mane.position.set(0, 1.32, 0.14);
+          root.add(mane);
+          addFourLegs(0.26, 0.35, 0.45, 0.1, softPinkMat);
+          addEyes(1.55, 0.82, 0.18, 0.055);
+          break;
+        }
+        case 'lion': {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.58, 16, 16), bodyMat);
+          body.scale.set(0.95, 0.9, 1.2);
+          body.position.set(0, 0.62, -0.06);
+          root.add(body);
+          const mane = new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 16), maneMat);
+          mane.position.set(0, 1.28, 0.22);
+          root.add(mane);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 16), bodyMat);
+          head.position.set(0, 1.28, 0.36);
+          root.add(head);
+          addFourLegs(0.28, 0.36, 0.42, 0.11, bodyMat);
+          addEyes(1.33, 0.72, 0.15, 0.06);
+          break;
+        }
+        case 'elephant': {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.68, 16, 16), bodyMat);
+          body.scale.set(1.05, 0.95, 1.22);
+          body.position.set(0, 0.68, -0.05);
+          root.add(body);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.48, 16, 16), bodyMat);
+          head.position.set(0, 1.24, 0.36);
+          root.add(head);
+          [-0.56, 0.56].forEach(ex => {
+            const ear = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 12), bodyMat);
+            ear.scale.set(0.25, 1.05, 0.9);
+            ear.position.set(ex, 1.26, 0.26);
+            root.add(ear);
+          });
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.08, 0.68, 10), bodyMat);
+          trunk.position.set(0, 0.98, 0.82);
+          trunk.rotation.x = -0.35;
+          root.add(trunk);
+          addFourLegs(0.34, 0.4, 0.45, 0.14, bodyMat);
+          addEyes(1.32, 0.76, 0.18, 0.06);
+          break;
+        }
+        case 'swan': {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.56, 16, 16), whiteMat);
+          body.scale.set(0.9, 0.82, 1.28);
+          body.position.set(0, 0.56, -0.05);
+          root.add(body);
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 0.98, 12), whiteMat);
+          neck.position.set(0, 1.18, 0.36);
+          neck.rotation.x = 0.2;
+          root.add(neck);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 14, 14), whiteMat);
+          head.position.set(0, 1.66, 0.48);
+          root.add(head);
+          const beak = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.28, 8), orangeMat);
+          beak.position.set(0, 1.62, 0.72);
+          beak.rotation.x = Math.PI / 2;
+          root.add(beak);
+          addEyes(1.7, 0.65, 0.11, 0.045);
+          break;
+        }
+        case 'chick': {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.48, 16, 16), bodyMat);
+          body.position.y = 0.52;
+          root.add(body);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 16), bodyMat);
+          head.position.set(0, 1.08, 0.08);
+          root.add(head);
+          const crest = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 6), bodyMat);
+          crest.position.set(0, 1.5, 0.08);
+          root.add(crest);
+          const beak = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.24, 8), orangeMat);
+          beak.position.set(0, 1.04, 0.48);
+          beak.rotation.x = Math.PI / 2;
+          root.add(beak);
+          [-0.44, 0.44].forEach(wx => {
+            const wing = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), bodyMat);
+            wing.scale.set(0.5, 1.1, 0.8);
+            wing.position.set(wx, 0.58, 0.04);
+            root.add(wing);
+          });
+          addEyes(1.14, 0.4, 0.14, 0.055);
+          break;
+        }
+        case 'panda': {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 16), whiteMat);
+          body.position.y = 0.64;
+          root.add(body);
+          const band = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.6, 0.26, 16), darkMat);
+          band.position.y = 0.92;
+          root.add(band);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.48, 16, 16), whiteMat);
+          head.position.set(0, 1.38, 0.08);
+          root.add(head);
+          [-0.34, 0.34].forEach(ex => {
+            const ear = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 10), darkMat);
+            ear.position.set(ex, 1.78, 0.06);
+            root.add(ear);
+          });
+          [-0.17, 0.17].forEach(px => {
+            const patch = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), darkMat);
+            patch.scale.set(1.1, 1.25, 0.5);
+            patch.position.set(px, 1.4, 0.5);
+            root.add(patch);
+          });
+          addEyes(1.41, 0.55, 0.17, 0.05, whiteMat);
+          break;
+        }
+        case 'koala': {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.56, 16, 16), bodyMat);
+          body.position.y = 0.6;
+          root.add(body);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 16), bodyMat);
+          head.position.set(0, 1.3, 0.08);
+          root.add(head);
+          [-0.44, 0.44].forEach(ex => {
+            const ear = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), bodyMat);
+            ear.position.set(ex, 1.56, 0.05);
+            root.add(ear);
+            const inner = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), whiteMat);
+            inner.position.set(ex, 1.56, 0.16);
+            root.add(inner);
+          });
+          const bigNose = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 10), darkMat);
+          bigNose.scale.set(0.85, 1.25, 0.75);
+          bigNose.position.set(0, 1.24, 0.52);
+          root.add(bigNose);
+          addEyes(1.36, 0.48, 0.18, 0.055);
+          break;
+        }
+        case 'alpaca': {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.58, 16, 16), bodyMat);
+          body.scale.set(0.92, 0.95, 1.22);
+          body.position.set(0, 0.68, -0.05);
+          root.add(body);
+          addFourLegs(0.26, 0.36, 0.48, 0.1, bodyMat);
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 0.78, 12), bodyMat);
+          neck.position.set(0, 1.28, 0.34);
+          root.add(neck);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 14), bodyMat);
+          head.position.set(0, 1.72, 0.42);
+          root.add(head);
+          [-0.14, 0.14].forEach(ex => {
+            const ear = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.28, 8), bodyMat);
+            ear.position.set(ex, 2.06, 0.4);
+            root.add(ear);
+          });
+          addEyes(1.76, 0.7, 0.13, 0.05);
+          break;
+        }
+        case 'dragon':
+        default: {
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.6, 16, 16), bodyMat);
+          body.scale.set(0.95, 1.05, 1.18);
+          body.position.set(0, 0.66, 0);
+          root.add(body);
+          const belly = new THREE.Mesh(new THREE.SphereGeometry(0.46, 12, 12), accentMat);
+          belly.position.set(0, 0.62, 0.32);
+          root.add(belly);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.44, 16, 16), bodyMat);
+          head.scale.set(0.95, 0.92, 1.25);
+          head.position.set(0, 1.38, 0.24);
+          root.add(head);
+          [-0.18, 0.18].forEach(hx => {
+            const horn = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.42, 8), accentMat);
+            horn.position.set(hx, 1.82, 0.16);
+            horn.rotation.x = -0.25;
+            root.add(horn);
+          });
+          [-0.68, 0.68].forEach(wx => {
+            const wing = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.52, 0.1), mintMat);
+            wing.position.set(wx, 0.96, -0.1);
+            wing.rotation.z = wx < 0 ? 0.3 : -0.3;
+            root.add(wing);
+          });
+          const tail = new THREE.Mesh(new THREE.ConeGeometry(0.26, 1.0, 8), bodyMat);
+          tail.position.set(0, 0.54, -0.84);
+          tail.rotation.x = -1.2;
+          root.add(tail);
+          addEyes(1.44, 0.72, 0.17, 0.06, accentMat);
+          break;
+        }
+      }
+
+      if ((creature.level || 1) >= 3) {
+        const crown = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.35, 6), new THREE.MeshStandardMaterial({ color: 0xfbbf24 }));
+        crown.position.set(0, 2.25, 0.1);
+        root.add(crown);
+      }
+
+      return root;
+    }
+
+    function rebuildVillageCreatures() {
+      if (!threeCtx.initialized) return;
+      while (threeCtx.creatureGroup.children.length > 0) {
+        threeCtx.creatureGroup.remove(threeCtx.creatureGroup.children[0]);
+      }
+      threeCtx.creaturesMeta = [];
+
+      const child = getActiveChild();
+      const zone = appState.villageZone || 'all';
+      const allInZone = (child.creatures || []).filter(c => zone === 'all' || c.zone === zone);
+
+      const favorites = allInZone.filter(c => c.favorite);
+      const others = allInZone.filter(c => !c.favorite);
+      let stageList = [...favorites];
+      const remainSlots = Math.max(0, MAX_STAGE_CREATURES - stageList.length);
+      if (others.length <= remainSlots) {
+        stageList = stageList.concat(others);
+      } else if (remainSlots > 0) {
+        const offset = (dexUiState.stageSeed * 7) % others.length;
+        for (let i = 0; i < remainSlots; i++) {
+          stageList.push(others[(offset + i) % others.length]);
+        }
+      }
+
+      const subtitle = document.getElementById('village-subtitle');
+      if (subtitle) {
+        subtitle.textContent = allInZone.length > MAX_STAGE_CREATURES
+          ? `총 ${allInZone.length}마리 중 대표 친구와 오늘 놀러 나온 ${stageList.length}마리가 광장에서 산책 중이에요!`
+          : '별 5개를 모아 새 친구를 소환해 보세요!';
+      }
+
+      stageList.forEach((creature, idx) => {
+        const mesh = buildCreature3DMesh(creature);
+        const angle = (idx / Math.max(1, stageList.length)) * Math.PI * 2;
+        const r = 1.5 + (idx % 3) * 1.15;
+        mesh.position.set(Math.cos(angle) * r, 0, Math.sin(angle) * r);
+        threeCtx.creatureGroup.add(mesh);
+
+        threeCtx.creaturesMeta.push({
+          mesh,
+          speciesId: creature.speciesId,
+          isCrab: creature.speciesId === 'crab',
+          label: `${creature.trait} ${creature.attr} ${creature.speciesName} Lv.${creature.level || 1}`,
+          targetX: (Math.random() - 0.5) * 7,
+          targetZ: (Math.random() - 0.5) * 7,
+          speed: 1.0 + (idx % 4) * 0.25,
+          phase: idx * 0.9,
+          actionTimer: 0,
+          actionType: 0,
+          speechTimer: 0,
+          speechText: '',
+          bubbleSprite: null,
+          autoTalkCooldown: 2 + idx * 1.8
+        });
+      });
+    }
+
+    function renderAll() {
+      const child = getActiveChild();
+      const cfg = CHILD_CONFIGS[appState.activeChild];
+      const dateStr = appState.activeDate;
+
+      const dateInput = document.getElementById('planner-date');
+      if (dateInput && dateInput.value !== dateStr) {
+        dateInput.value = dateStr;
+      }
+
+      const chBtn = document.getElementById('child-btn-changhyun');
+      const dhBtn = document.getElementById('child-btn-donghyun');
+      if (chBtn && dhBtn) {
+        chBtn.className = appState.activeChild === 'changhyun'
+          ? 'px-4 py-2.5 rounded-xl text-sm sm:text-base font-extrabold bg-indigo-600 text-white shadow transition'
+          : 'px-4 py-2.5 rounded-xl text-sm sm:text-base font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+        dhBtn.className = appState.activeChild === 'donghyun'
+          ? 'px-4 py-2.5 rounded-xl text-sm sm:text-base font-extrabold bg-indigo-600 text-white shadow transition'
+          : 'px-4 py-2.5 rounded-xl text-sm sm:text-base font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+      }
+
+      const partnerLv = Math.max(child.partner?.level || 1, 1 + Math.floor((child.stars || 0) / 10));
+      const summaryBar = document.getElementById('child-summary-bar');
+      if (summaryBar) {
+        summaryBar.innerHTML = `
+          <span class="px-3.5 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200">⭐ 보유 별: ${child.stars || 0}개</span>
+          <button type="button" onclick="openPartnerModal()" title="눌러서 단짝 캐릭터와 이름을 바꿀 수 있어요" class="px-3.5 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 transition flex items-center gap-1.5">
+            <span>${child.partner?.emoji || cfg.partnerDefault.emoji} 단짝 ${child.partner?.name || cfg.partnerDefault.name} Lv.${partnerLv}</span>
+            <span class="text-xs px-1.5 py-0.5 rounded-lg bg-white text-purple-700 border border-purple-200">변경</span>
+          </button>
+        `;
+      }
+
+      const check = child.dailyChecks[dateStr] || {};
+      const promisesEl = document.getElementById('daily-promises-list');
+      if (promisesEl) {
+        promisesEl.innerHTML = cfg.dailyTasks.map(t => {
+          const done = !!check[t.key];
+          return `
+            <button type="button" onclick="toggleDailyTask('${t.key}')" class="w-full flex items-center justify-between gap-1.5 px-2.5 sm:px-3.5 py-2.5 sm:py-3 rounded-xl border text-left transition ${
+              done ? 'bg-indigo-50/90 border-indigo-300 text-indigo-950' : 'bg-slate-50/70 border-slate-200 text-slate-700 hover:bg-slate-100'
+            }">
+              <span class="text-xs sm:text-base font-extrabold leading-snug">${done ? '✅' : '⬜'} <span class="${done ? 'line-through text-slate-400' : ''}">${t.label}</span></span>
+              <span class="text-[11px] sm:text-sm font-extrabold ${done ? 'line-through text-slate-400' : 'text-indigo-600'} shrink-0">+${t.star}⭐</span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      const momEl = document.getElementById('mom-tasks-list');
+      if (momEl) {
+        const [y, m, d] = dateStr.split('-').map(Number);
+        const dayOfWeek = new Date(y, m - 1, d).getDay();
+        const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
+        const dayLabel = dayNames[dayOfWeek] || '';
+        const isRequiredDay = [0, 2, 4].includes(dayOfWeek);
+
+        const momBadge = document.getElementById('mom-schedule-badge');
+        if (momBadge) {
+          momBadge.textContent = `${dayLabel}요일 · ${isRequiredDay ? '필수 요일' : '보너스 요일'}`;
+        }
+
+        const subjectConfig = [
+          { subj: '엄마국어', isRequired: isRequiredDay },
+          { subj: '엄마수학', isRequired: isRequiredDay }
+        ];
+
+        momEl.innerHTML = subjectConfig.map(({ subj, isRequired }) => {
+          const key = `mom_${dateStr}_${subj}`;
+          const done = !!child.dailyChecks[key];
+          return `
+            <button type="button" onclick="toggleMomSubjectTask('${subj}')" class="w-full flex items-center justify-between gap-1.5 px-2.5 sm:px-4 py-2.5 sm:py-3.5 rounded-2xl border text-left transition ${
+              done ? 'bg-purple-50/90 border-purple-300 text-purple-950' : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50'
+            }">
+              <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+                <span class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg border-2 flex items-center justify-center text-xs sm:text-sm font-black shrink-0 ${
+                  done ? 'bg-purple-600 border-purple-600 text-white' : 'border-slate-300 text-transparent'
+                }">✓</span>
+                <div class="min-w-0">
+                  <div class="text-sm sm:text-lg font-extrabold truncate ${done ? 'line-through text-slate-400' : 'text-slate-900'}">${subj}</div>
+                  <div class="text-[11px] sm:text-sm font-bold mt-0.5 ${
+                    done ? 'line-through text-slate-400' : (isRequired ? 'text-indigo-700' : 'text-amber-600')
+                  }">${isRequired ? '필수 요일 미션' : '보너스 요일 미션'}</div>
+                </div>
+              </div>
+              <span class="text-[11px] sm:text-sm font-extrabold px-2 sm:px-3 py-1 rounded-xl bg-slate-100 ${done ? 'line-through text-slate-400' : 'text-slate-700'} shrink-0">+2⭐</span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      const extraStatus = document.getElementById('extra-reading-status');
+      const extraBoard = document.getElementById('extra-reading-stamps-board');
+      const extraVal = child.extraReadingDates[dateStr];
+      const extraCount = typeof extraVal === 'number' ? extraVal : (extraVal ? 1 : 0);
+      if (extraStatus) {
+        extraStatus.textContent = extraCount > 0
+          ? `오늘 추가 독서 ${extraCount}번 완료! (총 +${extraCount * 3}⭐ 적립)`
+          : '아직 추가 적립 전이에요 (0번 추가)';
+      }
+      if (extraBoard) {
+        if (extraCount <= 0) {
+          extraBoard.innerHTML = `<p class="text-sm font-bold text-slate-400">+3⭐ 적립 버튼을 누르면 여기에 '30분 추가' 펼쳐진 책 표시가 하나씩 생겨요.</p>`;
+        } else {
+          let bookBadgesHtml = '';
+          for (let i = 1; i <= extraCount; i++) {
+            const tilt = i % 2 === 0 ? 'rotate-2' : '-rotate-2';
+            bookBadgesHtml += `
+              <div class="w-24 h-20 sm:w-28 sm:h-24 rounded-2xl border-2 border-amber-400 bg-gradient-to-b from-amber-50 to-orange-50/90 text-amber-900 flex flex-col items-center justify-center text-center shadow-sm select-none transform ${tilt} px-1.5">
+                <span class="text-2xl sm:text-3xl leading-none">📖</span>
+                <span class="text-xs sm:text-sm font-black tracking-tight leading-tight mt-1 text-amber-800">30분 추가</span>
+                <span class="text-[10px] font-extrabold text-amber-500">#${i}</span>
+              </div>
+            `;
+          }
+          extraBoard.innerHTML = bookBadgesHtml;
+        }
+      }
+
+      const selfTasks = (child.selfTasksByDate && child.selfTasksByDate[dateStr]) || [];
+      const selfBadge = document.getElementById('self-tasks-count-badge');
+      if (selfBadge) {
+        selfBadge.textContent = `${selfTasks.length} / 7개`;
+      }
+      const selfListEl = document.getElementById('self-tasks-list');
+      if (selfListEl) {
+        if (!selfTasks.length) {
+          selfListEl.innerHTML = `<p class="text-sm font-bold text-slate-400">오늘 스스로 해낸 일을 입력해 추가해 보세요! (1개당 +1⭐)</p>`;
+        } else {
+          selfListEl.innerHTML = selfTasks.map((item, idx) => `
+            <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-50/80 border border-emerald-200">
+              <span class="text-base sm:text-lg font-extrabold text-emerald-950">✅ ${idx + 1}. ${item.title} <span class="text-xs sm:text-sm font-extrabold text-emerald-700">(+1⭐)</span></span>
+              <button type="button" onclick="removeSelfTask('${item.id}')" class="px-2.5 py-1 rounded-lg text-xs sm:text-sm font-bold bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 transition">삭제</button>
+            </div>
+          `).join('');
+        }
+      }
+
+      const praiseCount = check.praiseCount || 0;
+      const praiseLabel = document.getElementById('praise-count-label');
+      if (praiseLabel) {
+        praiseLabel.textContent = `오늘 칭찬 도장: ${praiseCount}개`;
+      }
+
+      const praiseBoard = document.getElementById('praise-stamps-board');
+      if (praiseBoard) {
+        if (praiseCount <= 0) {
+          praiseBoard.innerHTML = `<p class="text-sm font-bold text-slate-400">칭찬 도장 버튼을 누르면 여기에 '참 잘했어요!' 도장이 하나씩 찍혀요.</p>`;
+        } else {
+          let stampsHtml = '';
+          for (let i = 1; i <= praiseCount; i++) {
+            const tilt = i % 2 === 0 ? 'rotate-3' : '-rotate-3';
+            stampsHtml += `
+              <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-4 border-double border-rose-500 bg-rose-50/95 text-rose-600 flex flex-col items-center justify-center text-center shadow-sm select-none transform ${tilt}">
+                <span class="text-base sm:text-lg leading-none">💮</span>
+                <span class="text-xs sm:text-sm font-black tracking-tight leading-tight mt-0.5">참 잘했어요!</span>
+                <span class="text-[10px] font-extrabold text-rose-400">#${i}</span>
+              </div>
+            `;
+          }
+          praiseBoard.innerHTML = stampsHtml;
+        }
+      }
+
+      renderReadingAndDiary(child);
+      renderLibraryAndStats(child, dateStr);
+      renderGrowthCalendar(child, dateStr);
+      renderCreatureDex(child);
+    }
+
+    function renderReadingAndDiary(child) {
+      const readingListEl = document.getElementById('reading-history-list');
+      if (readingListEl) {
+        if (!child.readings.length) {
+          readingListEl.innerHTML = `<p class="text-sm text-slate-400 py-4 text-center">아직 저장된 독서 기록이 없어요.</p>`;
+        } else {
+          readingListEl.innerHTML = child.readings.slice(0, 15).map(r => `
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <p class="text-sm sm:text-base font-extrabold text-slate-800">📘 ${r.title} <span class="text-xs font-bold text-sky-700">(${r.minutes}분)</span></p>
+                ${r.note ? `<p class="text-xs sm:text-sm text-slate-600 mt-1">${r.note}</p>` : ''}
+              </div>
+              <span class="text-xs font-bold text-slate-400">${r.date}</span>
+            </div>
+          `).join('');
+        }
+      }
+
+      const diaryListEl = document.getElementById('diary-history-list');
+      if (diaryListEl) {
+        if (!child.diaries.length) {
+          diaryListEl.innerHTML = `<p class="text-sm text-slate-400 py-4 text-center">아직 작성된 일기가 없어요.</p>`;
+        } else {
+          diaryListEl.innerHTML = child.diaries.slice(0, 15).map(d => `
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs sm:text-sm font-extrabold text-indigo-700">${d.weather || ''} · ${d.mood || ''}</span>
+                <span class="text-xs font-bold text-slate-400">${d.date}</span>
+              </div>
+              <p class="text-sm sm:text-base font-extrabold text-slate-800">${d.title}</p>
+              ${d.content ? `<p class="text-xs sm:text-sm text-slate-600 whitespace-pre-line">${d.content}</p>` : ''}
+              ${d.momComment ? `<p class="text-xs sm:text-sm font-bold text-rose-700 bg-rose-50 px-3 py-1.5 rounded-lg">💌 엄마의 한마디: ${d.momComment}</p>` : ''}
+            </div>
+          `).join('');
+        }
+      }
+    }
+
+    function renderLibraryAndStats(child, dateStr) {
+      const statsEl = document.getElementById('stats-summary-cards');
+      const periodStatsEl = document.getElementById('period-stats-cards');
+      const totalBooks = child.library.length;
+      const totalMinutes = child.readings.reduce((acc, r) => acc + (r.minutes || 0), 0);
+      const totalDiaries = child.diaries.length;
+
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const baseDate = new Date(y, m - 1, d);
+      const dayOfWeek = (baseDate.getDay() + 6) % 7;
+      const weekStart = new Date(baseDate);
+      weekStart.setDate(baseDate.getDate() - dayOfWeek);
+      const weekEnd = new Date(weekStart);
+      weekEnd.setDate(weekStart.getDate() + 6);
+
+      const toISO = dt => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      const weekStartISO = toISO(weekStart);
+      const weekEndISO = toISO(weekEnd);
+      const monthPrefix = `${y}-${String(m).padStart(2, '0')}`;
+
+      const weeklyMinutes = child.readings
+        .filter(r => r.date >= weekStartISO && r.date <= weekEndISO)
+        .reduce((acc, r) => acc + (r.minutes || 0), 0);
+      const weeklyDiaries = child.diaries.filter(item => item.date >= weekStartISO && item.date <= weekEndISO).length;
+      const weeklyPraise = Object.entries(child.dailyChecks || {})
+        .filter(([k]) => k >= weekStartISO && k <= weekEndISO && !k.startsWith('mom_'))
+        .reduce((acc, [, v]) => acc + (v?.praiseCount || 0), 0);
+
+      const monthlyMinutes = child.readings
+        .filter(r => (r.date || '').startsWith(monthPrefix))
+        .reduce((acc, r) => acc + (r.minutes || 0), 0);
+      const monthlyDiaries = child.diaries.filter(item => (item.date || '').startsWith(monthPrefix)).length;
+      const monthlyPraise = Object.entries(child.dailyChecks || {})
+        .filter(([k]) => k.startsWith(monthPrefix) && !k.startsWith('mom_'))
+        .reduce((acc, [, v]) => acc + (v?.praiseCount || 0), 0);
+
+      if (statsEl) {
+        statsEl.innerHTML = `
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+            <p class="text-xs sm:text-sm font-bold text-slate-500">누적 서재 도서</p>
+            <p class="font-display text-2xl sm:text-3xl font-bold text-indigo-700 mt-1">${totalBooks}권</p>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+            <p class="text-xs sm:text-sm font-bold text-slate-500">누적 독서 시간</p>
+            <p class="font-display text-2xl sm:text-3xl font-bold text-sky-700 mt-1">${totalMinutes}분</p>
+          </div>
+          <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+            <p class="text-xs sm:text-sm font-bold text-slate-500">작성한 일기</p>
+            <p class="font-display text-2xl sm:text-3xl font-bold text-emerald-700 mt-1">${totalDiaries}편</p>
+          </div>
+        `;
+      }
+
+      if (periodStatsEl) {
+        periodStatsEl.innerHTML = `
+          <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 space-y-2">
+            <h3 class="text-base sm:text-lg font-extrabold text-indigo-900">📅 주간 통계 (${weekStartISO.slice(5)} ~ ${weekEndISO.slice(5)})</h3>
+            <p class="text-sm sm:text-base font-bold text-slate-700">독서 시간: <span class="text-sky-700">${weeklyMinutes}분</span> · 일기: <span class="text-emerald-700">${weeklyDiaries}편</span> · 칭찬 도장: <span class="text-rose-600">${weeklyPraise}개</span></p>
+          </div>
+          <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 space-y-2">
+            <h3 class="text-base sm:text-lg font-extrabold text-indigo-900">🗓️ 월간 통계 (${y}년 ${m}월)</h3>
+            <p class="text-sm sm:text-base font-bold text-slate-700">독서 시간: <span class="text-sky-700">${monthlyMinutes}분</span> · 일기: <span class="text-emerald-700">${monthlyDiaries}편</span> · 칭찬 도장: <span class="text-rose-600">${monthlyPraise}개</span></p>
+          </div>
+        `;
+      }
+
+      const libEl = document.getElementById('library-books-list');
+      if (libEl) {
+        if (!child.library.length) {
+          libEl.innerHTML = `<p class="text-sm text-slate-400 col-span-full py-4 text-center">독서 기록을 남기면 이곳에 책이 자동으로 쌓여요.</p>`;
+        } else {
+          libEl.innerHTML = child.library.map(b => `
+            <div class="p-3.5 rounded-xl bg-indigo-50/50 border border-indigo-100">
+              <p class="text-sm sm:text-base font-extrabold text-slate-800">📖 ${b.title}</p>
+              <p class="text-xs sm:text-sm text-slate-600 mt-1">읽은 횟수: ${b.readCount}회 · 총 ${b.totalMinutes}분</p>
+              <p class="text-xs text-slate-400 mt-0.5">최근: ${b.lastDate || dateStr}</p>
+            </div>
+          `).join('');
+        }
+      }
+    }
+
+    function renderGrowthCalendar(child, dateStr) {
+      const grid = document.getElementById('growth-calendar-grid');
+      const label = document.getElementById('calendar-month-label');
+      if (!grid) return;
+
+      const [y, m] = dateStr.split('-').map(Number);
+      if (label) label.textContent = `${y}년 ${m}월`;
+
+      const firstDay = new Date(y, m - 1, 1);
+      const lastDay = new Date(y, m, 0);
+      const leadingEmpty = (firstDay.getDay() + 6) % 7;
+      const totalDays = lastDay.getDate();
+
+      let html = '';
+      for (let i = 0; i < leadingEmpty; i++) {
+        html += `<div class="h-16 sm:h-20 rounded-xl bg-slate-50/50 border border-transparent"></div>`;
+      }
+
+      for (let day = 1; day <= totalDays; day++) {
+        const iso = `${y}-${String(m).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const dayCheck = child.dailyChecks?.[iso] || {};
+        const hasReading = (child.readings || []).some(r => r.date === iso);
+        const hasDiary = (child.diaries || []).some(d => d.date === iso);
+        const praiseCnt = dayCheck.praiseCount || 0;
+        const momDoneAny = MOM_SUBJECT_OPTIONS.some(subj => !!child.dailyChecks?.[`mom_${iso}_${subj}`]) || !!child.dailyChecks?.[`mom_${iso}`];
+        const doneTasks = ['reading30', 'planning', 'reflection'].filter(k => !!dayCheck[k]).length + (momDoneAny ? 1 : 0);
+        const isSelected = iso === dateStr;
+
+        html += `
+          <button type="button" onclick="onDateChange('${iso}')" class="h-16 sm:h-20 p-1.5 sm:p-2 rounded-xl border text-left flex flex-col justify-between transition ${
+            isSelected ? 'bg-indigo-50 border-indigo-500 ring-2 ring-indigo-300' : 'bg-white border-slate-200 hover:bg-slate-50'
+          }">
+            <div class="flex items-center justify-between">
+              <span class="text-xs sm:text-sm font-extrabold ${isSelected ? 'text-indigo-700' : 'text-slate-700'}">${day}</span>
+              ${doneTasks > 0 ? `<span class="text-[10px] sm:text-xs font-extrabold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">${doneTasks}완료</span>` : ''}
+            </div>
+            <div class="flex flex-wrap gap-1 text-xs">
+              ${hasReading ? '<span title="독서">📘</span>' : ''}
+              ${hasDiary ? '<span title="일기">✏️</span>' : ''}
+              ${praiseCnt > 0 ? `<span title="칭찬도장">💮${praiseCnt > 1 ? praiseCnt : ''}</span>` : ''}
+            </div>
+          </button>
+        `;
+      }
+
+      grid.innerHTML = html;
+    }
+
+    window.renderAll = renderAll;
+    window.rebuildVillageCreatures = rebuildVillageCreatures;
+    window.showToast = showToast;
+
+    function renderCreatureDex(child) {
+      const starPill = document.getElementById('village-star-pill');
+      const countBadge = document.getElementById('creature-count-badge');
+      const dexGrid = document.getElementById('creature-dex-grid');
+      const pageWrap = document.getElementById('creature-dex-pagination');
+
+      const zone = appState.villageZone || 'all';
+      const totalAll = (child.creatures || []).length;
+      let filtered = (child.creatures || []).filter(c => zone === 'all' || c.zone === zone);
+
+      if (dexUiState.onlyFavorites) {
+        filtered = filtered.filter(c => !!c.favorite);
+      }
+      if (dexUiState.search) {
+        filtered = filtered.filter(c => {
+          const full = `${c.trait} ${c.attr} ${c.speciesName}`.toLowerCase();
+          return full.includes(dexUiState.search);
+        });
+      }
+
+      if (dexUiState.sortBy === 'level') {
+        filtered = [...filtered].sort((a, b) => (b.level || 1) - (a.level || 1));
+      } else if (dexUiState.sortBy === 'count') {
+        filtered = [...filtered].sort((a, b) => (b.summonCount || 1) - (a.summonCount || 1));
+      }
+
+      if (starPill) starPill.textContent = `보유 별: ${child.stars || 0}⭐`;
+      if (countBadge) {
+        countBadge.textContent = zone === 'all'
+          ? `전체 보유 친구: ${totalAll}마리`
+          : `현재 구역: ${filtered.length}마리 (전체 ${totalAll}마리)`;
+      }
+
+      const totalPages = Math.max(1, Math.ceil(filtered.length / DEX_PAGE_SIZE));
+      if (dexUiState.page > totalPages) dexUiState.page = totalPages;
+      const startIdx = (dexUiState.page - 1) * DEX_PAGE_SIZE;
+      const pageItems = filtered.slice(startIdx, startIdx + DEX_PAGE_SIZE);
+
+      if (dexGrid) {
+        if (!pageItems.length) {
+          dexGrid.innerHTML = `<p class="text-sm text-slate-400 col-span-full py-6 text-center">조건에 맞는 친구가 아직 없어요. 별 5개를 모아 친구를 소환해 보세요!</p>`;
+        } else {
+          dexGrid.innerHTML = pageItems.map(c => `
+            <div class="p-3.5 rounded-2xl ${c.favorite ? 'bg-amber-50/70 border-amber-300' : 'bg-slate-50 border-slate-200/80'} border flex items-center gap-3">
+              <div class="w-12 h-12 rounded-2xl bg-white border border-slate-200 flex items-center justify-center text-2xl shadow-sm shrink-0">
+                ${c.emoji}
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="text-sm sm:text-base font-extrabold text-slate-800 truncate">${c.trait} ${c.attr} ${c.speciesName}</p>
+                <p class="text-xs font-bold text-indigo-600 mt-0.5">Lv.${c.level || 1} · 소환 ${c.summonCount || 1}회</p>
+              </div>
+              <button type="button" onclick="toggleFavoriteCreature('${c.id}')" title="마을 광장에 항상 나타나도록 대표 친구 지정" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold border transition shrink-0 ${
+                c.favorite ? 'bg-amber-400 text-amber-950 border-amber-500' : 'bg-white text-slate-500 border-slate-200 hover:bg-amber-50'
+              }">
+                ${c.favorite ? '⭐ 대표' : '☆ 고정'}
+              </button>
+            </div>
+          `).join('');
+        }
+      }
+
+      if (pageWrap) {
+        if (totalPages <= 1) {
+          pageWrap.innerHTML = '';
+        } else {
+          pageWrap.innerHTML = `
+            <button type="button" onclick="setDexPage(${dexUiState.page - 1})" ${dexUiState.page <= 1 ? 'disabled' : ''} class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 disabled:opacity-40 text-slate-700 hover:bg-slate-200">◀ 이전</button>
+            <span class="text-xs sm:text-sm font-extrabold text-slate-600 px-2">${dexUiState.page} / ${totalPages} 페이지 (총 ${filtered.length}마리)</span>
+            <button type="button" onclick="setDexPage(${dexUiState.page + 1})" ${dexUiState.page >= totalPages ? 'disabled' : ''} class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 disabled:opacity-40 text-slate-700 hover:bg-slate-200">다음 ▶</button>
+          `;
+        }
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      selectWeather(appState.selectedWeather || '☀️ 맑음');
+      selectMood(appState.selectedMood || '😄 신나요');
+      switchTab(appState.activeTab || 'planner');
+      renderAll();
+      restoreFromIndexedDBIfNeeded();
+      window.addEventListener('focus', () => {
+        if (typeof window.pushStateToCloud === 'function') {
+          window.pushStateToCloud(false);
+        }
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && typeof window.pushStateToCloud === 'function') {
+          window.pushStateToCloud(false);
+        }
+      });
+    });
+  </script>
+</body>
+</html>

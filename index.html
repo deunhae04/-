@@ -365,7 +365,7 @@
             <h2 class="font-jua text-xl text-indigo-950 flex items-center gap-1.5">
               <span>🏰</span> 4대 테마 모험 마을
             </h2>
-            <p class="text-xs text-slate-600">초원 마을 · 호수 마을 · 구름 신전 · 화산 요새에 친구들을 소환해 보세요!</p>
+            <p class="text-xs text-slate-600">초원 마을 · 호수 마을 · 구름 신전 · 화산 요새! 같은 친구는 진화해 왕관을 써요!</p>
           </div>
           <button onclick="summonCreature()" class="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-jua text-base shadow-md active:scale-95">
             ✨ 새 친구 소환 (⭐ 7개)
@@ -376,14 +376,16 @@
         <div id="village-canvas-container">
           <div id="village-bubbles-layer"></div>
           <div class="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 bg-white/85 backdrop-blur-md px-3 py-2 rounded-2xl text-xs font-bold text-slate-700">
-            <span>👆 드래그: 마을 회전 | 휠/핀치: 확대·축소</span>
-            <span id="village-creature-count" class="text-indigo-700">소환된 친구: 0마리</span>
+            <span>👆 드래그: 회전 | 친구 터치: 공중제비 점프!</span>
+            <span id="village-creature-count" class="text-indigo-700">광장 활동: 0종</span>
           </div>
         </div>
 
         <!-- 보유 크리처 도감 -->
         <div>
-          <h3 class="font-jua text-base text-slate-800 mb-2">🐾 우리 마을 주민 도감</h3>
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="font-jua text-base text-slate-800">🐾 우리 마을 주민 도감 (클릭하면 광장 출전/숙소 휴식 전환)</h3>
+          </div>
           <div id="creature-dex-list" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
         </div>
       </div>
@@ -475,7 +477,7 @@
   </div>
 
   <script>
-    // ==================== 1. 전역 상수 및 깨끗한 새 출발 저장소 키 ====================
+    // ==================== 1. 전역 상수 및 저장소 키 ====================
     const STORAGE_KEY = 'FAMILY_GROWTH_PLANNER_MASTER_v6';
     const SYNC_CHANNEL_PREFIX = 'family-planner-v6-';
     const DAYS_KR = ['일', '월', '화', '수', '목', '금', '토'];
@@ -517,9 +519,30 @@
       { id: 'crystal_dino', name: '크리스탈 공룡', zone: '화산 요새', bodyColor: 0xec4899, accentColor: 0xfce7f3, type: 'unicorn', emoji: '🦖', lines: ['크앙! 오늘도 해냈다!', '최강 공룡 출동!'] }
     ];
 
+    function getTodayStr() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function createEmptyChildState() {
+      return {
+        records: {},
+        books: [],
+        diaries: [],
+        creatures: [],
+        totalSummons: 0,
+        earnedStars: 0,
+        availableStars: 0,
+        level: 1
+      };
+    }
+
     let appState = {
       activeChild: 'chang',
-      selectedDate: '',
+      selectedDate: getTodayStr(),
       activeTab: 'daily',
       selectedMood: '😊 좋아요',
       calYear: new Date().getFullYear(),
@@ -533,8 +556,7 @@
       updatedAt: Date.now()
     };
 
-    function createEmptyChildState() {
-// ... existing code ... -->
+    // ==================== 2. 날짜 유틸 및 정밀 별 재계산 엔진 ====================
     function formatDateKorean(dateStr) {
       const safeStr = dateStr || getTodayStr();
       const [y, m, d] = safeStr.split('-').map(Number);
@@ -549,7 +571,50 @@
     }
 
     function ensureDayRecord(childData, dateStr) {
-// ... existing code ... -->
+      if (!childData.records[dateStr]) {
+        childData.records[dateStr] = {
+          everydayDone: {},
+          momDone: {},
+          extraReadingCount: 0,
+          selfTasks: [],
+          praises: []
+        };
+      }
+      const rec = childData.records[dateStr];
+      if (!rec.everydayDone) rec.everydayDone = {};
+      if (!rec.momDone) rec.momDone = {};
+      if (typeof rec.extraReadingCount !== 'number') rec.extraReadingCount = 0;
+      if (!Array.isArray(rec.selfTasks)) rec.selfTasks = [];
+      if (!Array.isArray(rec.praises)) rec.praises = [];
+      return rec;
+    }
+
+    function recalculateChildProgress(childKey) {
+      const childData = appState.children[childKey];
+      if (!childData) return;
+      let totalEarned = 0;
+
+      Object.values(childData.records || {}).forEach(rec => {
+        if (!rec) return;
+        totalEarned += Object.values(rec.everydayDone || {}).filter(Boolean).length;
+        totalEarned += Object.values(rec.momDone || {}).filter(Boolean).length;
+        totalEarned += Math.max(0, Number(rec.extraReadingCount) || 0);
+        totalEarned += (rec.selfTasks || []).filter(t => t && t.done).length;
+        totalEarned += (rec.praises || []).length;
+      });
+
+      const summonCount = typeof childData.totalSummons === 'number'
+        ? childData.totalSummons
+        : (childData.creatures || []).reduce((acc, c) => acc + (c.level || 1), 0);
+
+      childData.totalSummons = summonCount;
+      const spentStars = summonCount * 7;
+
+      childData.earnedStars = totalEarned;
+      childData.availableStars = Math.max(0, totalEarned - spentStars);
+      childData.level = Math.floor(totalEarned / 10) + 1;
+    }
+
     // ==================== 3. 저장 및 동기화 (무손실) ====================
     let memoryFallbackRaw = null;
 
@@ -591,7 +656,560 @@
         syncTimer = setTimeout(() => pushCloudSync(), 350);
       }
     }
-// ... existing code ... -->
+
+    async function pushCloudSync() {
+      if (!appState.familyCode) return;
+      const topic = SYNC_CHANNEL_PREFIX + encodeURIComponent(appState.familyCode.trim());
+      try {
+        await fetch(`https://ntfy.sh/${topic}`, {
+          method: 'POST',
+          headers: { 'Title': 'family-sync' },
+          body: JSON.stringify(appState)
+        });
+      } catch (e) {
+        console.warn('Sync push skipped:', e);
+      }
+    }
+
+    function connectCloudSync(code) {
+      if (syncEventSource) {
+        syncEventSource.close();
+        syncEventSource = null;
+      }
+      const cleanCode = (code || '').trim();
+      const label = document.getElementById('sync-status-label');
+      if (!cleanCode) {
+        if (label) label.textContent = '가족 동기화';
+        return;
+      }
+      if (label) label.textContent = `연결됨 (${cleanCode})`;
+      const topic = SYNC_CHANNEL_PREFIX + encodeURIComponent(cleanCode);
+      try {
+        syncEventSource = new EventSource(`https://ntfy.sh/${topic}/sse`);
+        syncEventSource.onmessage = (event) => {
+          try {
+            const envelope = JSON.parse(event.data);
+            if (!envelope.message) return;
+            const incoming = JSON.parse(envelope.message);
+            if (incoming && incoming.children && incoming.updatedAt > appState.updatedAt) {
+              const keepTab = appState.activeTab;
+              const keepChild = appState.activeChild;
+              const keepDate = appState.selectedDate;
+              appState = Object.assign(appState, incoming);
+              appState.activeTab = keepTab;
+              appState.activeChild = keepChild;
+              appState.selectedDate = keepDate;
+              recalculateChildProgress('chang');
+              recalculateChildProgress('dong');
+              try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (_) {}
+              renderAll();
+            }
+          } catch (_) {}
+        };
+      } catch (e) {
+        console.warn('SSE connect error:', e);
+      }
+    }
+
+    function openSyncModal() {
+      document.getElementById('family-sync-code-input').value = appState.familyCode || '';
+      document.getElementById('sync-modal').classList.remove('hidden');
+    }
+
+    function applyFamilySyncCode() {
+      const code = document.getElementById('family-sync-code-input').value.trim();
+      appState.familyCode = code;
+      saveStore(true);
+      connectCloudSync(code);
+      closeModal('sync-modal');
+      showToast(code ? `☁️ '${code}' 가족 채널에 연결되었습니다!` : '가족 동기화가 해제되었습니다.');
+    }
+
+    function exportBackupFile() {
+      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `우리집성장플래너_백업_${getTodayStr()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('💾 백업 파일이 저장되었습니다!');
+    }
+
+    function importBackupFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && parsed.children) {
+            appState = Object.assign(appState, parsed);
+            saveStore(true);
+            renderAll();
+            showToast('📂 백업 기록이 100% 복원되었습니다!');
+          } else {
+            showToast('⚠️ 올바른 백업 파일이 아닙니다.');
+          }
+        } catch (_) {
+          showToast('⚠️ 파일을 읽는 중 오류가 발생했습니다.');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    // ==================== 4. 네비게이션 및 아이·날짜 선택 ====================
+    function selectChild(childKey) {
+      appState.activeChild = childKey;
+      renderAll();
+    }
+
+    function changeDate(delta) {
+      const [y, m, d] = appState.selectedDate.split('-').map(Number);
+      const dt = new Date(y, m - 1, d + delta);
+      const ny = dt.getFullYear();
+      const nm = String(dt.getMonth() + 1).padStart(2, '0');
+      const nd = String(dt.getDate()).padStart(2, '0');
+      appState.selectedDate = `${ny}-${nm}-${nd}`;
+      renderAll();
+    }
+
+    function onDatePickerChange(val) {
+      if (!val) return;
+      appState.selectedDate = val;
+      renderAll();
+    }
+
+    function goToday() {
+      appState.selectedDate = getTodayStr();
+      renderAll();
+    }
+
+    function switchTab(tabName) {
+      appState.activeTab = tabName;
+      ['daily', 'reading', 'diary', 'village', 'calendar', 'stats'].forEach(t => {
+        const viewEl = document.getElementById(`view-${t}`);
+        const btnEl = document.getElementById(`tab-${t}`);
+        if (viewEl) viewEl.classList.toggle('hidden', t !== tabName);
+        if (btnEl) {
+          btnEl.classList.toggle('active', t === tabName);
+          btnEl.classList.toggle('text-slate-600', t !== tabName);
+        }
+      });
+
+      if (tabName === 'reading') autoFillOngoingBook();
+      if (tabName === 'village') {
+        initVillage3D();
+        syncVillageCreatures();
+      }
+      if (tabName === 'calendar') renderCalendarView();
+      if (tabName === 'stats') renderStatsView();
+    }
+
+    // ==================== 5. 매일 체크 동작 (별 정밀 회수 포함) ====================
+    function toggleEverydayTask(taskName) {
+      const childData = appState.children[appState.activeChild];
+      const rec = ensureDayRecord(childData, appState.selectedDate);
+      const nextVal = !rec.everydayDone[taskName];
+      rec.everydayDone[taskName] = nextVal;
+      saveStore();
+      renderHeaderAndDaily();
+      showToast(nextVal ? `⭐ '${taskName}' 완료! (+1별)` : `↩️ '${taskName}' 체크 해제 (별 1개 회수)`);
+    }
+
+    function toggleMomTask(taskName) {
+      const childData = appState.children[appState.activeChild];
+      const rec = ensureDayRecord(childData, appState.selectedDate);
+      const nextVal = !rec.momDone[taskName];
+      rec.momDone[taskName] = nextVal;
+      saveStore();
+      renderHeaderAndDaily();
+      showToast(nextVal ? `🌟 '${taskName}' 완료! (+1별)` : `↩️ '${taskName}' 체크 해제 (별 1개 회수)`);
+    }
+
+    function changeExtraReading(delta) {
+      const childData = appState.children[appState.activeChild];
+      const rec = ensureDayRecord(childData, appState.selectedDate);
+      const prev = rec.extraReadingCount || 0;
+      const next = Math.max(0, prev + delta);
+      if (next === prev) return;
+      rec.extraReadingCount = next;
+      saveStore();
+      renderHeaderAndDaily();
+      showToast(delta > 0 ? '📖 추가 독서 30분 완료! (+1⭐)' : '↩️ 추가 독서 30분 취소 (별 1개 회수)');
+    }
+
+    function addSelfTask() {
+      const input = document.getElementById('self-task-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const childData = appState.children[appState.activeChild];
+      const rec = ensureDayRecord(childData, appState.selectedDate);
+
+      if (rec.selfTasks.length >= 7) {
+        showToast('🌱 스스로 한 일은 하루 최대 7개까지 추가할 수 있어요!');
+        return;
+      }
+
+      rec.selfTasks.push({ id: Date.now(), text, done: true });
+      input.value = '';
+      saveStore();
+      renderHeaderAndDaily();
+      showToast('🌱 스스로 한 일 추가 완료! (+1⭐)');
+    }
+
+    function toggleSelfTask(id) {
+      const childData = appState.children[appState.activeChild];
+      const rec = ensureDayRecord(childData, appState.selectedDate);
+      const item = rec.selfTasks.find(t => t.id === id);
+      if (!item) return;
+      item.done = !item.done;
+      saveStore();
+      renderHeaderAndDaily();
+      showToast(item.done ? '⭐ 스스로 한 일 완료! (+1별)' : '↩️ 체크 해제 (별 1개 회수)');
+    }
+
+    function deleteSelfTask(id) {
+      const childData = appState.children[appState.activeChild];
+      const rec = ensureDayRecord(childData, appState.selectedDate);
+      rec.selfTasks = rec.selfTasks.filter(t => t.id !== id);
+      saveStore();
+      renderHeaderAndDaily();
+      showToast('🗑️ 항목이 삭제되었습니다.');
+    }
+
+    function addPraise() {
+      const input = document.getElementById('praise-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const childData = appState.children[appState.activeChild];
+      const rec = ensureDayRecord(childData, appState.selectedDate);
+      rec.praises.push({ id: Date.now(), text });
+      input.value = '';
+      saveStore();
+      renderHeaderAndDaily();
+      showToast('💖 칭찬 도장 쾅! (+1⭐)');
+    }
+
+    function deletePraise(id) {
+      const childData = appState.children[appState.activeChild];
+      const rec = ensureDayRecord(childData, appState.selectedDate);
+      rec.praises = rec.praises.filter(p => p.id !== id);
+      saveStore();
+      renderHeaderAndDaily();
+      showToast('↩️ 칭찬 도장이 취소되었습니다.');
+    }
+
+    // ==================== 6. 독서 기록 동작 ====================
+    function autoFillOngoingBook() {
+      const childData = appState.children[appState.activeChild];
+      const titleInput = document.getElementById('book-title-input');
+      const statusInput = document.getElementById('book-status-input');
+      if (!titleInput) return;
+
+      const latestByTitle = {};
+      (childData.books || []).forEach(b => {
+        latestByTitle[b.title] = b;
+      });
+      const ongoingList = Object.values(latestByTitle).filter(b => b.status === '읽는중');
+
+      if (ongoingList.length > 0 && !titleInput.value.trim()) {
+        const lastOngoing = ongoingList[ongoingList.length - 1];
+        titleInput.value = lastOngoing.title;
+        statusInput.value = '읽는중';
+      }
+    }
+
+    function pickOngoingBook(title) {
+      document.getElementById('book-title-input').value = title;
+      document.getElementById('book-status-input').value = '읽는중';
+      document.getElementById('book-pages-input').focus();
+    }
+
+    function saveBookRecord() {
+      const title = document.getElementById('book-title-input').value.trim();
+      const pages = parseInt(document.getElementById('book-pages-input').value, 10) || 0;
+      const status = document.getElementById('book-status-input').value;
+      const quote = document.getElementById('book-quote-input').value.trim();
+      const thought = document.getElementById('book-thought-input').value.trim();
+
+      if (!title) {
+        showToast('📚 책 제목을 입력해 주세요!');
+        return;
+      }
+
+      const childData = appState.children[appState.activeChild];
+      childData.books.unshift({
+        id: Date.now(),
+        date: appState.selectedDate,
+        title,
+        pages,
+        status,
+        quote,
+        thought
+      });
+
+      document.getElementById('book-pages-input').value = '';
+      document.getElementById('book-quote-input').value = '';
+      document.getElementById('book-thought-input').value = '';
+      if (status === '완독') {
+        document.getElementById('book-title-input').value = '';
+      }
+
+      saveStore();
+      renderReadingView();
+      showToast(status === '완독' ? `🎉 '${title}' 완독 축하해요!` : `📖 '${title}' (${pages}쪽까지) 기록 저장!`);
+    }
+
+    function deleteBookRecord(id) {
+      const childData = appState.children[appState.activeChild];
+      childData.books = childData.books.filter(b => b.id !== id);
+      saveStore();
+      renderReadingView();
+      showToast('🗑️ 독서 기록이 삭제되었습니다.');
+    }
+
+    // ==================== 7. 일기 쓰기 동작 ====================
+    function selectMood(mood) {
+      appState.selectedMood = mood;
+      document.querySelectorAll('.mood-btn').forEach(btn => {
+        const isSelected = btn.dataset.mood === mood;
+        btn.className = isSelected
+          ? 'mood-btn py-2 px-2 rounded-xl border-2 border-purple-500 bg-purple-50 text-purple-900 text-xs font-bold'
+          : 'mood-btn py-2 px-2 rounded-xl border border-slate-200 bg-white text-xs font-bold hover:bg-purple-50';
+      });
+    }
+
+    function saveDiaryEntry() {
+      const title = document.getElementById('diary-title-input').value.trim();
+      const content = document.getElementById('diary-content-input').value.trim();
+
+      if (!content) {
+        showToast('✏️ 일기 내용을 적어주세요!');
+        return;
+      }
+
+      const childData = appState.children[appState.activeChild];
+      childData.diaries.unshift({
+        id: Date.now(),
+        date: appState.selectedDate,
+        mood: appState.selectedMood,
+        title: title || `${formatDateKorean(appState.selectedDate)}의 일기`,
+        content
+      });
+
+      document.getElementById('diary-title-input').value = '';
+      document.getElementById('diary-content-input').value = '';
+      saveStore();
+      renderDiaryView();
+      showToast('📔 오늘의 일기가 소중하게 저장되었습니다!');
+    }
+
+    function deleteDiaryEntry(id) {
+      const childData = appState.children[appState.activeChild];
+      childData.diaries = childData.diaries.filter(d => d.id !== id);
+      saveStore();
+      renderDiaryView();
+      showToast('🗑️ 일기가 삭제되었습니다.');
+    }
+
+    // ==================== 8. 전체 화면 렌더링 ====================
+    function renderAll() {
+      renderHeaderAndDaily();
+      renderReadingView();
+      renderDiaryView();
+      if (appState.activeTab === 'village') syncVillageCreatures();
+      if (appState.activeTab === 'calendar') renderCalendarView();
+      if (appState.activeTab === 'stats') renderStatsView();
+    }
+
+    function renderHeaderAndDaily() {
+      const childKey = appState.activeChild;
+      const childData = appState.children[childKey];
+      const cfg = appState.configs[childKey];
+      const rec = ensureDayRecord(childData, appState.selectedDate);
+      const dayIdx = getDayIndex(appState.selectedDate);
+
+      document.getElementById('btn-child-chang').className =
+        `child-pill flex-1 sm:flex-initial px-5 py-2.5 rounded-xl font-jua text-lg transition-all ${childKey === 'chang' ? 'active-chang' : 'text-slate-600 hover:bg-white/60'}`;
+      document.getElementById('btn-child-dong').className =
+        `child-pill flex-1 sm:flex-initial px-5 py-2.5 rounded-xl font-jua text-lg transition-all ${childKey === 'dong' ? 'active-dong' : 'text-slate-600 hover:bg-white/60'}`;
+
+      const titles = ['새싹 탐험가', '별빛 모험가', '지혜 수호자', '책벌레 마법사', '전설의 영웅'];
+      const titleIdx = Math.min(titles.length - 1, Math.floor((childData.level - 1) / 2));
+      document.getElementById('child-level-badge').textContent = `Lv.${childData.level}`;
+      document.getElementById('child-title-badge').textContent = titles[titleIdx];
+      document.getElementById('child-xp-bar').style.width = `${(childData.earnedStars % 10) * 10}%`;
+      document.getElementById('child-star-count').textContent = childData.availableStars;
+
+      document.getElementById('current-date-picker').value = appState.selectedDate;
+      document.getElementById('current-day-badge').textContent = `${DAYS_KR[dayIdx]}요일`;
+      document.getElementById('btn-go-today').classList.toggle('hidden', appState.selectedDate === getTodayStr());
+
+      // ① 매일 해야 할 약속 렌더링
+      const everydayBox = document.getElementById('daily-everyday-list');
+      everydayBox.innerHTML = cfg.everydayTasks.map(task => {
+        const done = !!rec.everydayDone[task];
+        return `
+          <button onclick="toggleEverydayTask('${escapeAttr(task)}')" class="check-item w-full flex items-center justify-between p-3.5 rounded-2xl border ${done ? 'done' : 'bg-white border-slate-200 hover:border-indigo-300'} text-left">
+            <div class="flex items-center gap-3">
+              <span class="w-6 h-6 rounded-lg flex items-center justify-center text-sm font-black ${done ? 'bg-emerald-500 text-white' : 'border-2 border-slate-300 text-transparent'}">✓</span>
+              <span class="task-title font-bold text-slate-800">${escapeHtml(task)}</span>
+            </div>
+            <span class="text-xs font-black px-2 py-0.5 rounded-lg ${done ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-400'}">+1⭐</span>
+          </button>
+        `;
+      }).join('');
+
+      // ② 요일별 엄마과제 렌더링
+      const isMomDay = cfg.momDays.includes(dayIdx);
+      const momDayNames = cfg.momDays.map(d => DAYS_KR[d]).join('·');
+      const dayInfoBadge = document.getElementById('mom-task-day-info');
+      dayInfoBadge.textContent = isMomDay ? `🔥 오늘(${DAYS_KR[dayIdx]}) 필수 요일!` : `✨ ${momDayNames} 필수 (오늘은 보너스)`;
+      dayInfoBadge.className = isMomDay
+        ? 'text-xs font-black px-2.5 py-1 rounded-full bg-purple-600 text-white'
+        : 'text-xs font-bold px-2.5 py-1 rounded-full bg-purple-50 text-purple-700';
+
+      const momBox = document.getElementById('daily-mom-list');
+      momBox.innerHTML = cfg.momTasks.map(task => {
+        const done = !!rec.momDone[task];
+        return `
+          <button onclick="toggleMomTask('${escapeAttr(task)}')" class="check-item w-full flex items-center justify-between p-3.5 rounded-2xl border ${done ? 'done' : 'bg-white border-slate-200 hover:border-purple-300'} text-left">
+            <div class="flex items-center gap-3">
+              <span class="w-6 h-6 rounded-lg flex items-center justify-center text-sm font-black ${done ? 'bg-purple-600 text-white' : 'border-2 border-slate-300 text-transparent'}">✓</span>
+              <div>
+                <div class="task-title font-bold text-slate-800">${escapeHtml(task)}</div>
+                <div class="text-[11px] font-bold ${isMomDay ? 'text-purple-600' : 'text-amber-600'}">${isMomDay ? '오늘 필수 미션' : '보너스 요일 미션'}</div>
+              </div>
+            </div>
+            <span class="text-xs font-black px-2 py-0.5 rounded-lg ${done ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-400'}">+1⭐</span>
+          </button>
+        `;
+      }).join('');
+
+      // ③ 추가 독서 30분 보너스
+      const extraCnt = rec.extraReadingCount || 0;
+      document.getElementById('extra-reading-count').textContent = `${extraCnt}회 (${extraCnt * 30}분)`;
+      document.getElementById('extra-reading-stars').textContent = `+${extraCnt}⭐ 적립`;
+
+      // ④ 스스로 한 일 (최대 7개)
+      document.getElementById('self-task-counter').textContent = `${rec.selfTasks.length} / 7개`;
+      const selfBox = document.getElementById('self-task-list');
+      selfBox.innerHTML = rec.selfTasks.length === 0
+        ? '<p class="text-xs text-slate-400 text-center py-4">스스로 실천한 일을 적어보세요! (최대 7개)</p>'
+        : rec.selfTasks.map(item => `
+          <div class="check-item flex items-center justify-between p-2.5 rounded-xl border ${item.done ? 'done' : 'bg-white border-slate-200'}">
+            <button onclick="toggleSelfTask(${item.id})" class="flex items-center gap-2.5 flex-1 text-left">
+              <span class="w-5 h-5 rounded-md flex items-center justify-center text-xs font-black ${item.done ? 'bg-emerald-500 text-white' : 'border-2 border-slate-300 text-transparent'}">✓</span>
+              <span class="task-title text-sm font-bold text-slate-800">${escapeHtml(item.text)}</span>
+            </button>
+            <button onclick="deleteSelfTask(${item.id})" class="text-xs text-slate-400 hover:text-rose-500 px-2">✕</button>
+          </div>
+        `).join('');
+
+      // ⑤ 칭찬 도장
+      const praiseBox = document.getElementById('praise-list');
+      praiseBox.innerHTML = rec.praises.length === 0
+        ? '<p class="text-xs text-slate-400 text-center py-4">칭찬할 일이 있으면 도장을 쾅 찍어주세요!</p>'
+        : rec.praises.map(p => `
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-pink-50/80 border border-pink-200">
+            <div class="flex items-center gap-2">
+              <span>💮</span>
+              <span class="text-sm font-bold text-pink-950">${escapeHtml(p.text)}</span>
+            </div>
+            <button onclick="deletePraise(${p.id})" class="text-xs text-pink-400 hover:text-rose-600 px-2">✕</button>
+          </div>
+        `).join('');
+    }
+
+    function renderReadingView() {
+      const childData = appState.children[appState.activeChild];
+      const latestByTitle = {};
+      (childData.books || []).forEach(b => { latestByTitle[b.title] = b; });
+      const ongoingList = Object.values(latestByTitle).filter(b => b.status === '읽는중');
+
+      const ongoingBar = document.getElementById('ongoing-books-bar');
+      const ongoingChips = document.getElementById('ongoing-books-chips');
+      if (ongoingList.length > 0) {
+        ongoingBar.classList.remove('hidden');
+        ongoingChips.innerHTML = ongoingList.map(b => `
+          <button onclick="pickOngoingBook('${escapeAttr(b.title)}')" class="px-3 py-1 rounded-full bg-white border border-indigo-300 text-xs font-bold text-indigo-800 hover:bg-indigo-100">
+            📖 ${escapeHtml(b.title)} (${b.pages}쪽까지)
+          </button>
+        `).join('');
+      } else {
+        ongoingBar.classList.add('hidden');
+      }
+
+      const listEl = document.getElementById('reading-history-list');
+      if (!childData.books || childData.books.length === 0) {
+        listEl.innerHTML = '<p class="text-sm text-slate-400 text-center py-6">아직 기록된 책이 없어요. 오늘 읽은 첫 책을 기록해 보세요!</p>';
+        return;
+      }
+
+      listEl.innerHTML = childData.books.map(b => `
+        <div class="p-4 rounded-2xl bg-slate-50/90 border border-slate-200/80 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-black ${b.status === '완독' ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-100 text-indigo-800'}">${b.status}</span>
+                <span class="font-jua text-lg text-slate-900">${escapeHtml(b.title)}</span>
+                ${b.pages ? `<span class="text-xs font-bold text-slate-500">(${b.pages}쪽까지)</span>` : ''}
+              </div>
+              <div class="text-xs text-slate-400 mt-0.5">${formatDateKorean(b.date)}</div>
+            </div>
+            <button onclick="deleteBookRecord(${b.id})" class="text-xs text-slate-400 hover:text-rose-500 px-2 py-1">삭제</button>
+          </div>
+          ${b.quote ? `<div class="p-2.5 rounded-xl bg-indigo-50/70 border-l-4 border-indigo-400 text-xs font-bold text-indigo-950">💬 "${escapeHtml(b.quote)}"</div>` : ''}
+          ${b.thought ? `<p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">💭 ${escapeHtml(b.thought)}</p>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function renderDiaryView() {
+      document.getElementById('diary-date-display').textContent = formatDateKorean(appState.selectedDate);
+      const childData = appState.children[appState.activeChild];
+      const listEl = document.getElementById('diary-history-list');
+
+      if (!childData.diaries || childData.diaries.length === 0) {
+        listEl.innerHTML = '<p class="text-sm text-slate-400 text-center py-6">아직 작성한 일기가 없어요. 오늘의 기분과 이야기를 남겨보세요!</p>';
+        return;
+      }
+
+      listEl.innerHTML = childData.diaries.map(d => `
+        <div class="p-4 rounded-2xl bg-purple-50/50 border border-purple-100 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2.5 py-0.5 rounded-full bg-white border border-purple-200 text-xs font-bold text-purple-800">${escapeHtml(d.mood || '😊 좋아요')}</span>
+                <span class="font-jua text-lg text-slate-900">${escapeHtml(d.title)}</span>
+              </div>
+              <div class="text-xs text-slate-400 mt-0.5">${formatDateKorean(d.date)}</div>
+            </div>
+            <button onclick="deleteDiaryEntry(${d.id})" class="text-xs text-slate-400 hover:text-rose-500 px-2 py-1">삭제</button>
+          </div>
+          <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line">${escapeHtml(d.content)}</p>
+        </div>
+      `).join('');
+    }
+
+    // ==================== 9. 3D 메타버스 모험 마을 ====================
+    let scene, camera, renderer, villageInitialized = false;
+    let creatureMeshes = {};
+    let cameraTheta = 0.65, cameraPhi = 0.85, cameraRadius = 15.5;
+    let isDragging = false, prevPointer = { x: 0, y: 0 }, pointerDownPos = { x: 0, y: 0 };
+
+    function updateCameraPosition() {
+      if (!camera) return;
+      camera.position.x = cameraRadius * Math.sin(cameraPhi) * Math.sin(cameraTheta);
+      camera.position.y = Math.max(3, cameraRadius * Math.cos(cameraPhi));
+      camera.position.z = cameraRadius * Math.sin(cameraPhi) * Math.cos(cameraTheta);
+      camera.lookAt(0, 0.5, 0);
+    }
+
     function initVillage3D() {
       if (typeof THREE === 'undefined') return;
       const container = document.getElementById('village-canvas-container');
@@ -630,4 +1248,507 @@
       }
 
       const ambient = new THREE.AmbientLight(0xffffff, 0.78);
-// ... existing code ... -->
+      scene.add(ambient);
+      const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.85);
+      dirLight.position.set(10, 18, 12);
+      scene.add(dirLight);
+
+      // 4대 테마 구역 섬 바닥 생성
+      const zones = [
+        { x: -4.2, z: -4.2, color: 0x4ade80 }, // 초원 마을
+        { x: 4.2, z: -4.2, color: 0x38bdf8 },  // 호수 마을
+        { x: -4.2, z: 4.2, color: 0xc084fc },  // 구름 신전
+        { x: 4.2, z: 4.2, color: 0xfb7185 }    // 화산 요새
+      ];
+
+      zones.forEach(z => {
+        const island = new THREE.Mesh(
+          new THREE.CylinderGeometry(3.6, 3.2, 0.8, 24),
+          new THREE.MeshStandardMaterial({ color: z.color, roughness: 0.7 })
+        );
+        island.position.set(z.x, -0.4, z.z);
+        scene.add(island);
+      });
+
+      // 중앙 광장 다리
+      const bridge = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.1, 2.1, 0.65, 24),
+        new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.6 })
+      );
+      bridge.position.set(0, -0.35, 0);
+      scene.add(bridge);
+
+      const domEl = renderer.domElement;
+      domEl.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        prevPointer = { x: e.clientX, y: e.clientY };
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - prevPointer.x;
+        const dy = e.clientY - prevPointer.y;
+        prevPointer = { x: e.clientX, y: e.clientY };
+        cameraTheta -= dx * 0.008;
+        cameraPhi = Math.max(0.35, Math.min(1.3, cameraPhi - dy * 0.008));
+        updateCameraPosition();
+      });
+      window.addEventListener('pointerup', (e) => {
+        if (isDragging) {
+          const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+          if (dist < 6) triggerRandomCreatureFlip();
+        }
+        isDragging = false;
+      });
+      domEl.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        cameraRadius = Math.max(8, Math.min(24, cameraRadius + e.deltaY * 0.01));
+        updateCameraPosition();
+      }, { passive: false });
+
+      window.addEventListener('resize', () => {
+        if (!villageInitialized || !container) return;
+        const w = container.clientWidth || 600;
+        const h = container.clientHeight || 430;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      });
+
+      animateVillage();
+    }
+
+    function buildMetaverseCreatureMesh(spec, level) {
+      const group = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ color: spec.bodyColor, roughness: 0.45 });
+      const accentMat = new THREE.MeshStandardMaterial({ color: spec.accentColor, roughness: 0.35 });
+
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.62, 20, 20), bodyMat);
+      body.position.y = 0.62;
+      group.add(body);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.48, 20, 20), bodyMat);
+      head.position.set(0, 1.35, 0.08);
+      group.add(head);
+
+      // 눈
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+      const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 10), eyeMat);
+      leftEye.position.set(-0.17, 1.4, 0.48);
+      const rightEye = leftEye.clone();
+      rightEye.position.x = 0.17;
+      group.add(leftEye, rightEye);
+
+      // 귀/뿔/날개 파츠
+      if (spec.type === 'bunny' || spec.type === 'fox') {
+        const earH = spec.type === 'bunny' ? 0.55 : 0.32;
+        const earL = new THREE.Mesh(new THREE.ConeGeometry(0.12, earH, 12), accentMat);
+        earL.position.set(-0.2, 1.85, 0.05);
+        const earR = earL.clone();
+        earR.position.x = 0.2;
+        group.add(earL, earR);
+      } else if (spec.type === 'unicorn' || spec.type === 'dragon') {
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.45, 12), new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.5 }));
+        horn.position.set(0, 1.9, 0.2);
+        group.add(horn);
+      }
+
+      // 날개 (진화 Lv.2 이상이거나 날개 종족)
+      if (spec.type === 'fairy' || spec.type === 'griffin' || spec.type === 'dragon' || level >= 2) {
+        const wingGeo = new THREE.BoxGeometry(0.55, 0.28, 0.06);
+        const wingL = new THREE.Mesh(wingGeo, accentMat);
+        wingL.position.set(-0.65, 0.9, -0.1);
+        const wingR = wingL.clone();
+        wingR.position.x = 0.65;
+        group.add(wingL, wingR);
+        group.userData.wings = [wingL, wingR];
+      }
+
+      // 진화 왕관 (Lv.2 이상)
+      if (level >= 2) {
+        const crown = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.24, 0.18, 0.22, 8),
+          new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.7, roughness: 0.2 })
+        );
+        crown.position.set(0, 1.92, 0.08);
+        group.add(crown);
+      }
+
+      const scaleBoost = Math.min(1.45, 1 + (level - 1) * 0.13);
+      group.scale.setScalar(scaleBoost);
+      return group;
+    }
+
+    function syncVillageCreatures() {
+      const childData = appState.children[appState.activeChild];
+      const dexEl = document.getElementById('creature-dex-list');
+      const countEl = document.getElementById('village-creature-count');
+
+      const activeList = (childData.creatures || []).filter(c => c.inPlaza !== false);
+      if (countEl) countEl.textContent = `광장 활동: ${activeList.length}종 (총 소환 ${childData.totalSummons || 0}회)`;
+
+      if (dexEl) {
+        if (!childData.creatures || childData.creatures.length === 0) {
+          dexEl.innerHTML = '<p class="col-span-full text-xs text-slate-400 text-center py-4">별 7개를 모아 첫 번째 모험 마을 친구를 소환해 보세요!</p>';
+        } else {
+          dexEl.innerHTML = childData.creatures.map(c => {
+            const spec = CREATURE_SPECIES.find(s => s.id === c.speciesId) || CREATURE_SPECIES[0];
+            const inPlaza = c.inPlaza !== false;
+            const rankLabel = c.level >= 4 ? '👑 전설' : c.level === 3 ? '✨ 수호신' : c.level === 2 ? '⭐ 청년' : '🌱 아기';
+            return `
+              <button onclick="toggleCreaturePlaza('${c.speciesId}')" class="p-3 rounded-2xl border text-left transition-all ${inPlaza ? 'bg-indigo-50/80 border-indigo-300 shadow-sm' : 'bg-slate-50 border-slate-200 opacity-70'}">
+                <div class="flex items-center justify-between">
+                  <span class="text-2xl">${spec.emoji}</span>
+                  <span class="text-[10px] font-black px-2 py-0.5 rounded-full ${inPlaza ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-600'}">${inPlaza ? '광장 활동중' : '숙소 휴식중'}</span>
+                </div>
+                <div class="font-jua text-sm text-slate-900 mt-1">${spec.name}</div>
+                <div class="text-[11px] font-bold text-amber-700">Lv.${c.level} ${rankLabel} · ${spec.zone}</div>
+              </button>
+            `;
+          }).join('');
+        }
+      }
+
+      if (!villageInitialized || !scene) return;
+
+      Object.values(creatureMeshes).forEach(m => scene.remove(m));
+      creatureMeshes = {};
+
+      const zoneCenters = {
+        '초원 마을': { x: -4.2, z: -4.2 },
+        '호수 마을': { x: 4.2, z: -4.2 },
+        '구름 신전': { x: -4.2, z: 4.2 },
+        '화산 요새': { x: 4.2, z: 4.2 }
+      };
+
+      activeList.forEach((c, idx) => {
+        const spec = CREATURE_SPECIES.find(s => s.id === c.speciesId) || CREATURE_SPECIES[0];
+        const center = zoneCenters[spec.zone] || { x: 0, z: 0 };
+        const angle = (idx * 1.7) % (Math.PI * 2);
+        const radius = 1.2 + (idx % 3) * 0.6;
+
+        const mesh = buildMetaverseCreatureMesh(spec, c.level || 1);
+        mesh.position.set(center.x + Math.cos(angle) * radius, 0, center.z + Math.sin(angle) * radius);
+        mesh.userData = Object.assign(mesh.userData, {
+          spec,
+          homeX: center.x,
+          homeZ: center.z,
+          walkAngle: angle,
+          flipTimer: 0,
+          phase: idx * 1.3
+        });
+        scene.add(mesh);
+        creatureMeshes[c.speciesId] = mesh;
+      });
+    }
+
+    function summonCreature() {
+      const childData = appState.children[appState.activeChild];
+      if (childData.availableStars < 7) {
+        showToast(`⭐ 별이 ${7 - childData.availableStars}개 더 필요해요! (7개 필요)`);
+        return;
+      }
+
+      const spec = CREATURE_SPECIES[Math.floor(Math.random() * CREATURE_SPECIES.length)];
+      childData.totalSummons = (childData.totalSummons || 0) + 1;
+
+      const existing = childData.creatures.find(c => c.speciesId === spec.id);
+      if (existing) {
+        existing.level = (existing.level || 1) + 1;
+        existing.inPlaza = true;
+        saveStore();
+        renderHeaderAndDaily();
+        syncVillageCreatures();
+        showToast(`👑 '${spec.name}'이(가) Lv.${existing.level}로 진화했습니다!`);
+      } else {
+        childData.creatures.push({
+          speciesId: spec.id,
+          level: 1,
+          inPlaza: true
+        });
+        saveStore();
+        renderHeaderAndDaily();
+        syncVillageCreatures();
+        showToast(`🎉 새로운 친구 '${spec.name}'(${spec.zone})이(가) 마을에 왔어요!`);
+      }
+      triggerRandomCreatureFlip(spec.id);
+    }
+
+    function toggleCreaturePlaza(speciesId) {
+      const childData = appState.children[appState.activeChild];
+      const item = childData.creatures.find(c => c.speciesId === speciesId);
+      if (!item) return;
+      item.inPlaza = item.inPlaza === false ? true : false;
+      saveStore();
+      syncVillageCreatures();
+      showToast(item.inPlaza ? '🏰 마을 광장으로 나왔어요!' : '🏠 아늑한 숙소에서 휴식합니다.');
+    }
+
+    function triggerRandomCreatureFlip(targetSpeciesId) {
+      const keys = Object.keys(creatureMeshes);
+      if (keys.length === 0) return;
+      const pickKey = targetSpeciesId && creatureMeshes[targetSpeciesId]
+        ? targetSpeciesId
+        : keys[Math.floor(Math.random() * keys.length)];
+      const mesh = creatureMeshes[pickKey];
+      if (!mesh) return;
+      mesh.userData.flipTimer = 1.0;
+
+      const spec = mesh.userData.spec;
+      const line = spec.lines[Math.floor(Math.random() * spec.lines.length)];
+      showVillageBubble(mesh, `${spec.emoji} ${line}`);
+    }
+
+    function showVillageBubble(mesh, text) {
+      const layer = document.getElementById('village-bubbles-layer');
+      const container = document.getElementById('village-canvas-container');
+      if (!layer || !container || !camera) return;
+
+      const vec = mesh.position.clone();
+      vec.y += 2.3;
+      vec.project(camera);
+
+      const x = (vec.x * 0.5 + 0.5) * container.clientWidth;
+      const y = (-vec.y * 0.5 + 0.5) * container.clientHeight;
+
+      const bubble = document.createElement('div');
+      bubble.className = 'speech-bubble';
+      bubble.style.left = `${Math.max(70, Math.min(container.clientWidth - 70, x))}px`;
+      bubble.style.top = `${Math.max(40, y)}px`;
+      bubble.textContent = text;
+      layer.appendChild(bubble);
+
+      setTimeout(() => {
+        bubble.style.opacity = '0';
+        setTimeout(() => bubble.remove(), 300);
+      }, 2400);
+    }
+
+    let lastBubbleTime = 0;
+    function animateVillage(time = 0) {
+      requestAnimationFrame(animateVillage);
+      if (!villageInitialized || !renderer || !scene || !camera) return;
+
+      const t = time * 0.001;
+      Object.values(creatureMeshes).forEach(mesh => {
+        const u = mesh.userData;
+        u.walkAngle += 0.008;
+        const r = 1.6;
+        const nx = u.homeX + Math.cos(u.walkAngle + u.phase) * r;
+        const nz = u.homeZ + Math.sin(u.walkAngle + u.phase) * r;
+        mesh.rotation.y = Math.atan2(nx - mesh.position.x, nz - mesh.position.z);
+        mesh.position.x = nx;
+        mesh.position.z = nz;
+
+        if (u.flipTimer > 0) {
+          u.flipTimer = Math.max(0, u.flipTimer - 0.025);
+          mesh.position.y = Math.sin((1 - u.flipTimer) * Math.PI) * 1.8;
+          mesh.rotation.x = (1 - u.flipTimer) * Math.PI * 2;
+        } else {
+          mesh.rotation.x = 0;
+          mesh.position.y = Math.abs(Math.sin(t * 4 + u.phase)) * 0.18;
+        }
+
+        if (u.wings) {
+          const flap = Math.sin(t * 10 + u.phase) * 0.45;
+          u.wings[0].rotation.z = flap;
+          u.wings[1].rotation.z = -flap;
+        }
+      });
+
+      if (t - lastBubbleTime > 5.5 && Object.keys(creatureMeshes).length > 0 && appState.activeTab === 'village') {
+        lastBubbleTime = t;
+        triggerRandomCreatureFlip();
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    // ==================== 10. 성장 달력 & 서재 통계 ====================
+    function changeCalendarMonth(delta) {
+      appState.calMonth += delta;
+      if (appState.calMonth < 0) {
+        appState.calMonth = 11;
+        appState.calYear -= 1;
+      } else if (appState.calMonth > 11) {
+        appState.calMonth = 0;
+        appState.calYear += 1;
+      }
+      renderCalendarView();
+    }
+
+    function renderCalendarView() {
+      const y = appState.calYear;
+      const m = appState.calMonth;
+      document.getElementById('calendar-month-title').textContent = `${y}년 ${m + 1}월`;
+
+      const firstDay = new Date(y, m, 1).getDay();
+      const lastDate = new Date(y, m + 1, 0).getDate();
+      const childData = appState.children[appState.activeChild];
+      const grid = document.getElementById('calendar-grid');
+
+      let html = '';
+      for (let i = 0; i < firstDay; i++) {
+        html += '<div class="h-16 rounded-xl bg-slate-50/50"></div>';
+      }
+
+      for (let d = 1; d <= lastDate; d++) {
+        const dateStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const rec = childData.records[dateStr];
+        let stars = 0;
+        if (rec) {
+          stars += Object.values(rec.everydayDone || {}).filter(Boolean).length;
+          stars += Object.values(rec.momDone || {}).filter(Boolean).length;
+          stars += rec.extraReadingCount || 0;
+          stars += (rec.selfTasks || []).filter(t => t.done).length;
+          stars += (rec.praises || []).length;
+        }
+        const isSelected = dateStr === appState.selectedDate;
+        html += `
+          <button onclick="selectCalendarDate('${dateStr}')" class="h-16 p-1.5 rounded-xl border text-left flex flex-col justify-between transition-all ${isSelected ? 'border-indigo-500 bg-indigo-50' : 'border-slate-100 bg-white hover:border-indigo-200'}">
+            <span class="text-xs font-bold ${isSelected ? 'text-indigo-700' : 'text-slate-700'}">${d}</span>
+            ${stars > 0 ? `<span class="text-[11px] font-black text-amber-500">⭐${stars}</span>` : ''}
+          </button>
+        `;
+      }
+      grid.innerHTML = html;
+    }
+
+    function selectCalendarDate(dateStr) {
+      appState.selectedDate = dateStr;
+      switchTab('daily');
+      renderAll();
+    }
+
+    function renderStatsView() {
+      const childData = appState.children[appState.activeChild];
+      const books = childData.books || [];
+
+      const bookMaxPages = {};
+      const completedSet = new Set();
+      books.forEach(b => {
+        const prev = bookMaxPages[b.title] || 0;
+        if ((b.pages || 0) > prev) bookMaxPages[b.title] = b.pages;
+        if (b.status === '완독') completedSet.add(b.title);
+      });
+
+      const totalPages = Object.values(bookMaxPages).reduce((a, b) => a + b, 0);
+      document.getElementById('stat-total-stars').textContent = `${childData.earnedStars || 0}개`;
+      document.getElementById('stat-completed-books').textContent = `${completedSet.size}권`;
+      document.getElementById('stat-total-pages').textContent = `${totalPages}쪽`;
+      document.getElementById('stat-total-diaries').textContent = `${(childData.diaries || []).length}편`;
+
+      const summaryEl = document.getElementById('book-shelf-summary');
+      const titles = Object.keys(bookMaxPages);
+      if (titles.length === 0) {
+        summaryEl.innerHTML = '<p class="text-sm text-slate-400 text-center py-4">아직 서재에 등록된 책이 없습니다.</p>';
+        return;
+      }
+
+      summaryEl.innerHTML = titles.map(t => {
+        const isDone = completedSet.has(t);
+        return `
+          <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-200">
+            <div class="flex items-center gap-2">
+              <span>${isDone ? '🎉' : '📖'}</span>
+              <span class="font-bold text-slate-800">${escapeHtml(t)}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-slate-500">최고 ${bookMaxPages[t]}쪽</span>
+              <span class="px-2 py-0.5 rounded-full text-xs font-black ${isDone ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-100 text-indigo-800'}">${isDone ? '완독' : '읽는중'}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== 11. 과제 설정 모달 ====================
+    function openSettingsModal() {
+      const body = document.getElementById('settings-form-body');
+      body.innerHTML = ['chang', 'dong'].map(key => {
+        const cfg = appState.configs[key];
+        return `
+          <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <h4 class="font-jua text-lg text-indigo-950">${cfg.name} 과제 설정</h4>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">매일 해야 할 약속 (쉼표로 구분)</label>
+              <input type="text" id="cfg-everyday-${key}" value="${escapeAttr(cfg.everydayTasks.join(', '))}" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm font-bold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">요일별 엄마과제 (쉼표로 구분)</label>
+              <input type="text" id="cfg-mom-${key}" value="${escapeAttr(cfg.momTasks.join(', '))}" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-sm font-bold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">엄마과제 필수 요일 선택</label>
+              <div class="flex gap-1.5 flex-wrap">
+                ${DAYS_KR.map((dName, dIdx) => `
+                  <label class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-xs font-bold flex items-center gap-1 cursor-pointer">
+                    <input type="checkbox" id="cfg-day-${key}-${dIdx}" ${cfg.momDays.includes(dIdx) ? 'checked' : ''} />
+                    <span>${dName}</span>
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      document.getElementById('settings-modal').classList.remove('hidden');
+    }
+
+    function saveTaskSettings() {
+      ['chang', 'dong'].forEach(key => {
+        const everydayRaw = document.getElementById(`cfg-everyday-${key}`).value;
+        const momRaw = document.getElementById(`cfg-mom-${key}`).value;
+        appState.configs[key].everydayTasks = everydayRaw.split(',').map(s => s.trim()).filter(Boolean);
+        appState.configs[key].momTasks = momRaw.split(',').map(s => s.trim()).filter(Boolean);
+
+        const days = [];
+        for (let i = 0; i < 7; i++) {
+          if (document.getElementById(`cfg-day-${key}-${i}`).checked) days.push(i);
+        }
+        appState.configs[key].momDays = days;
+      });
+      saveStore();
+      closeModal('settings-modal');
+      renderAll();
+      showToast('⚙️ 과제 설정이 저장되었습니다!');
+    }
+
+    // ==================== 12. 유틸 및 앱 부팅 ====================
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    let toastTimeout = null;
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      const text = document.getElementById('toast-msg');
+      if (!box || !text) return;
+      text.textContent = msg;
+      box.classList.remove('opacity-0', 'translate-y-4');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        box.classList.add('opacity-0', 'translate-y-4');
+      }, 2500);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return String(str || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadStore();
+      if (appState.familyCode) connectCloudSync(appState.familyCode);
+      renderAll();
+    });
+  </script>
+</body>
+</html>

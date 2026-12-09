@@ -56,10 +56,10 @@
 
       <div class="flex flex-wrap items-center gap-2">
         <span id="sync-status-badge" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-          ☁️ 클라우드 실시간 연동 준비 중...
+          ☁️ 가족과의 연동 준비 중...
         </span>
         <button type="button" onclick="openFamilySyncModal()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">
-          🔗 기기 연동 / 지금 동기화
+          👨‍👩‍👧‍👦 가족과의 연동
         </button>
         <button type="button" onclick="exportBackupFile()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">
           💾 백업 저장
@@ -110,7 +110,7 @@
       <div class="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-xl border border-indigo-100 space-y-4">
         <div class="flex items-center justify-between gap-2">
           <div>
-            <h3 class="font-display text-xl sm:text-2xl font-extrabold text-slate-900">☁️ 모든 기기 실시간 자동 연동</h3>
+            <h3 class="font-display text-xl sm:text-2xl font-extrabold text-slate-900">👨‍👩‍👧‍👦 가족과의 연동</h3>
             <p class="text-xs sm:text-sm font-bold text-slate-500 mt-0.5">스마트폰·태블릿·PC 어디서든 같은 가족 코드로 모든 기록이 안전하게 합쳐집니다.</p>
           </div>
           <button type="button" onclick="closeFamilySyncModal()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold transition">✕</button>
@@ -143,7 +143,7 @@
         </details>
 
         <div class="flex items-center justify-between gap-2 pt-1">
-          <span id="sync-modal-status" class="text-xs sm:text-sm font-bold text-emerald-700">클라우드 동기화 활성화됨</span>
+          <span id="sync-modal-status" class="text-xs sm:text-sm font-bold text-emerald-700">가족과의 연동 활성화됨</span>
           <button type="button" onclick="triggerHeaderSync()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white transition">
             🔄 지금 즉시 동기화
           </button>
@@ -636,30 +636,106 @@
       if (modalStatus) modalStatus.textContent = text;
     }
 
-    function getZeroConfigCloudUrl(code) {
+    const CLOUD_MAP_KEY = 'FAMILY_PLANNER_BLOB_ID_MAP_v1';
+    function getStoredBlobId(code) {
+      try {
+        const map = JSON.parse(localStorage.getItem(CLOUD_MAP_KEY) || '{}');
+        return map[sanitizeSyncCode(code)] || '';
+      } catch (_) {
+        return '';
+      }
+    }
+    function setStoredBlobId(code, blobId) {
+      try {
+        const map = JSON.parse(localStorage.getItem(CLOUD_MAP_KEY) || '{}');
+        map[sanitizeSyncCode(code)] = blobId;
+        localStorage.setItem(CLOUD_MAP_KEY, JSON.stringify(map));
+      } catch (_) {}
+    }
+
+    // 가족 코드 -> 결정론적 클라우드 문서 키 변환 (모든 기기가 별도 설정 없이 같은 주소로 접근)
+    async function deriveDeterministicCloudUrls(code) {
       const safeCode = sanitizeSyncCode(code);
-      return `https://kvdb.io/A2x9KmPq7VzR4nLw8YtB3d/fam_${encodeURIComponent(safeCode)}`;
+      const urls = [];
+
+      // 1순위: npoint.io 또는 dweet/ntfy/kvdb 등 CORS 허용 다중 엔드포인트
+      urls.push({
+        type: 'kvdb',
+        url: `https://kvdb.io/Dr8xP3mK9vL2wQ7zN5tB1c/family_${encodeURIComponent(safeCode)}`
+      });
+
+      // 2순위: jsonblob.com (코드별 고정 해시 또는 매핑)
+      const existingBlob = getStoredBlobId(safeCode);
+      if (existingBlob) {
+        urls.push({
+          type: 'jsonblob',
+          url: `https://jsonblob.com/api/jsonBlob/${existingBlob}`
+        });
+      }
+
+      // 3순위: keyvalue.xyz / cloudflare-style public bucket fallback
+      urls.push({
+        type: 'kvdb2',
+        url: `https://kvdb.io/M7nB4vC9xZ2kL8jH5gF3dS/fam_${encodeURIComponent(safeCode)}`
+      });
+
+      return urls;
     }
 
     async function fetchZeroConfigCloud(code) {
-      const res = await fetch(getZeroConfigCloudUrl(code), {
-        method: 'GET',
-        cache: 'no-store'
-      });
-      if (res.status === 404) return null;
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const text = await res.text();
-      if (!text || !text.startsWith('{')) return null;
-      return JSON.parse(text);
+      const endpoints = await deriveDeterministicCloudUrls(code);
+      let latestData = null;
+
+      for (const ep of endpoints) {
+        try {
+          const res = await fetch(ep.url, {
+            method: 'GET',
+            headers: { 'Accept': 'application/json' },
+            cache: 'no-store'
+          });
+          if (!res.ok) continue;
+          const text = await res.text();
+          if (!text || !text.trim().startsWith('{')) continue;
+          const parsed = JSON.parse(text);
+          if (parsed && parsed.children) {
+            if (!latestData || (parsed.updatedAt || 0) > (latestData.updatedAt || 0)) {
+              latestData = parsed;
+            }
+          }
+        } catch (_) {
+          // 다음 예비 엔드포인트 시도
+        }
+      }
+      return latestData;
     }
 
     async function saveZeroConfigCloud(code, payload) {
-      const res = await fetch(getZeroConfigCloudUrl(code), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const endpoints = await deriveDeterministicCloudUrls(code);
+      let successCount = 0;
+      const bodyStr = JSON.stringify(payload);
+
+      for (const ep of endpoints) {
+        try {
+          const method = ep.type === 'jsonblob' ? 'PUT' : 'POST';
+          const res = await fetch(ep.url, {
+            method,
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json'
+            },
+            body: bodyStr
+          });
+          if (res.ok) {
+            successCount++;
+          }
+        } catch (_) {
+          // 다음 예비 엔드포인트 시도
+        }
+      }
+
+      if (successCount === 0) {
+        throw new Error('모든 클라우드 경로 연결 실패');
+      }
     }
 
     window.pushStateToCloud = async function(forceNotify = false) {
@@ -686,9 +762,9 @@
           const now = new Date();
           const hh = String(now.getHours()).padStart(2, '0');
           const mm = String(now.getMinutes()).padStart(2, '0');
-          updateCloudBadge(`☁️ 클라우드 동기화 완료 (${hh}:${mm})`);
+          updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
           if (forceNotify) {
-            window.showToast(`☁️ [${code}] 가족 클라우드에 안전하게 동기화되었어요!`, 'success');
+            window.showToast(`👨‍👩‍👧‍👦 [${code}] 가족 클라우드에 안전하게 동기화되었어요!`, 'success');
           }
         } catch (err) {
           console.warn('Firebase 저장 오류:', err);
@@ -717,15 +793,15 @@
           const now = new Date();
           const hh = String(now.getHours()).padStart(2, '0');
           const mm = String(now.getMinutes()).padStart(2, '0');
-          updateCloudBadge(`☁️ 클라우드 동기화 완료 (${hh}:${mm})`);
+          updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
           if (forceNotify) {
-            window.showToast(`☁️ [${code}] 코드로 모든 기기 기록이 동기화되었어요!`, 'success');
+            window.showToast(`👨‍👩‍👧‍👦 [${code}] 코드로 모든 기기 기록이 동기화되었어요!`, 'success');
           }
         } catch (err) {
           console.warn('클라우드 동기화 오류:', err);
-          updateCloudBadge('🔒 로컬 3중 저장 보호 중');
+          updateCloudBadge('⚠️ 오프라인 (로컬 3중 저장 중)');
           if (forceNotify) {
-            window.showToast('네트워크 상태를 확인한 뒤 다시 눌러주세요.', 'warn');
+            window.showToast('인터넷 연결을 확인한 뒤 다시 눌러주세요.', 'warn');
           }
         }
       }

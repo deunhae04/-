@@ -6,6 +6,7 @@
   <title>우리 가족 학습 성장 플래너</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gun/examples/gun.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet" />
@@ -126,10 +127,10 @@
           </p>
         </div>
 
-        <div class="flex items-center justify-between gap-2 pt-1">
-          <span id="sync-modal-status" class="text-xs sm:text-sm font-bold text-emerald-700">가족과의 연동 활성화됨</span>
-          <button type="button" onclick="triggerHeaderSync()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white transition">
-            🔄 지금 즉시 동기화
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <span id="sync-modal-status" class="text-xs sm:text-sm font-bold text-emerald-700 mr-auto">가족과의 연동 활성화됨</span>
+          <button type="button" onclick="closeFamilySyncModal()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            닫기
           </button>
         </div>
       </div>
@@ -390,6 +391,13 @@
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
+    const GUN_PEERS = [
+      'https://gun-manhattan.herokuapp.com/gun',
+      'https://relay.peer.ooo/gun',
+      'https://peer.wallie.io/gun',
+      'https://gundb-multiserver.herokuapp.com/gun'
+    ];
+
     const cloudCtx = {
       mode: 'zeroconfig',
       db: null,
@@ -397,7 +405,9 @@
       user: null,
       appId: typeof __app_id !== 'undefined' ? __app_id : 'default-app-id',
       unsubscribe: null,
-      pollTimer: null,
+      gunInstance: null,
+      gunNode: null,
+      gunListener: null,
       isApplyingRemote: false,
       lastPushAt: 0
     };
@@ -411,29 +421,30 @@
       return doc(cloudCtx.db, 'artifacts', cloudCtx.appId, 'public', 'data', 'familyPlanners', safeCode);
     }
 
-    async function encodeUtf8Key(raw) {
-      const bytes = new TextEncoder().encode(raw);
-      return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+    async function getGunRoomKey(code) {
+      const data = new TextEncoder().encode(`fgp_v6_${code}`);
+      if (window.crypto && window.crypto.subtle) {
+        const hashBuf = await window.crypto.subtle.digest('SHA-256', data);
+        const hex = Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
+        return `room_${hex.slice(0, 32)}`;
+      }
+      let h = 2166136261;
+      for (let i = 0; i < data.length; i++) {
+        h ^= data[i];
+        h = Math.imul(h, 16777619);
+      }
+      return `room_${(h >>> 0).toString(16)}`;
     }
 
-    async function getNtfyTopicUrl(code) {
-      const hexKey = await encodeUtf8Key(`fgp2026_${code}`);
-      return `https://ntfy.sh/fgp_sync_${hexKey}`;
-    }
-
-    function encodePayloadBase64(obj) {
-      const jsonStr = JSON.stringify(obj);
-      const bytes = new TextEncoder().encode(jsonStr);
-      let bin = '';
-      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-      return btoa(bin);
-    }
-
-    function decodePayloadBase64(b64) {
-      const bin = atob(b64.trim());
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return JSON.parse(new TextDecoder().decode(bytes));
+    function ensureGunInstance() {
+      if (cloudCtx.gunInstance) return cloudCtx.gunInstance;
+      if (typeof window.Gun === 'undefined') return null;
+      cloudCtx.gunInstance = window.Gun({
+        peers: GUN_PEERS,
+        localStorage: false,
+        radisk: false
+      });
+      return cloudCtx.gunInstance;
     }
 
     // 두 기기의 기록을 절대 삭제하지 않고 안전하게 병합(Merge)하는 함수
@@ -592,6 +603,31 @@
       if (modalStatus) modalStatus.textContent = text;
     }
 
+    function applyGunRecord(record) {
+      if (!record || !record.payload || cloudCtx.isApplyingRemote) return;
+      try {
+        const remoteData = typeof record.payload === 'string' ? JSON.parse(record.payload) : record.payload;
+        if (!remoteData || !remoteData.children) return;
+        const updatedAt = Number(record.updatedAt || remoteData.updatedAt || 0);
+        if (updatedAt && Math.abs(updatedAt - cloudCtx.lastPushAt) < 600) return;
+
+        cloudCtx.isApplyingRemote = true;
+        mergeRemotePayloadIntoLocal(remoteData);
+        window.saveLocalOnlyState();
+        window.renderAll();
+        if (window.appState.activeTab === 'village') {
+          window.rebuildVillageCreatures();
+        }
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
+      } catch (_) {
+      } finally {
+        cloudCtx.isApplyingRemote = false;
+      }
+    }
+
     window.pushStateToCloud = async function(forceNotify = false) {
       if (cloudCtx.isApplyingRemote) return;
       const code = sanitizeSyncCode(window.appState.syncKey);
@@ -599,7 +635,7 @@
         updateCloudBadge('가족 비밀번호를 입력해 주세요');
         if (forceNotify) {
           window.openFamilySyncModal();
-          window.showToast('먼저 원하시는 가족 비밀번호를 입력해 주세요!', 'warn');
+          window.showToast('원하시는 가족 비밀번호를 입력해 주세요!', 'warn');
         }
         return;
       }
@@ -625,7 +661,7 @@
           const mm = String(now.getMinutes()).padStart(2, '0');
           updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
           if (forceNotify) {
-            window.showToast(`👨‍👩‍👧‍👦 [${code}] 비밀번호로 모든 기기 기록이 실시간 연동되었어요!`, 'success');
+            window.showToast(`👨‍👩‍👧‍👦 [${code}] 비밀번호로 모든 기기 기록이 연동되었어요!`, 'success');
           }
         } catch (err) {
           console.warn('Firebase 동기화 오류:', err);
@@ -634,106 +670,37 @@
         return;
       }
 
-      try {
-        const topicUrl = await getNtfyTopicUrl(code);
-        // 먼저 서버에 저장된 최신 기록을 읽어 병합한 뒤 저장 (덮어쓰기 유실 방지)
-        try {
-          const getRes = await fetch(`${topicUrl}/json?poll=1&since=all`, { method: 'GET', cache: 'no-store' });
-          if (getRes.ok) {
-            const text = await getRes.text();
-            const lines = text.trim().split('\n').filter(Boolean);
-            for (let i = lines.length - 1; i >= 0; i--) {
-              try {
-                const evt = JSON.parse(lines[i]);
-                if (evt && evt.message) {
-                  const remoteData = decodePayloadBase64(evt.message);
-                  if (remoteData && remoteData.children) {
-                    mergeRemotePayloadIntoLocal(remoteData);
-                    break;
-                  }
-                }
-              } catch (_) {}
-            }
-          }
-        } catch (_) {}
-
-        const nowTs = Date.now();
-        cloudCtx.lastPushAt = nowTs;
-        const encodedBody = encodePayloadBase64({
-          syncKey: code,
-          updatedAt: nowTs,
-          children: window.appState.children
-        });
-
-        const putRes = await fetch(topicUrl, {
-          method: 'POST',
-          headers: {
-            'Title': 'fgp-sync',
-            'Cache': 'yes'
-          },
-          body: encodedBody
-        });
-
-        if (!putRes.ok) throw new Error('HTTP ' + putRes.status);
-
+      const gun = ensureGunInstance();
+      if (!gun) {
         window.saveLocalOnlyState();
-        window.renderAll();
-        const now = new Date();
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mm = String(now.getMinutes()).padStart(2, '0');
-        updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
-        if (forceNotify) {
-          window.showToast(`👨‍👩‍👧‍👦 [${code}] 비밀번호로 모든 기기 기록이 실시간 연동되었어요!`, 'success');
-        }
-      } catch (err) {
-        console.warn('클라우드 동기화 오류:', err);
         updateCloudBadge('🔒 로컬 3중 저장 보호 중');
-        if (forceNotify) {
-          window.showToast('네트워크 상태를 확인해 주세요. 로컬에는 안전하게 저장되었어요.', 'warn');
-        }
+        return;
+      }
+
+      const roomKey = await getGunRoomKey(code);
+      const nowTs = Date.now();
+      cloudCtx.lastPushAt = nowTs;
+      const payloadStr = JSON.stringify({
+        syncKey: code,
+        updatedAt: nowTs,
+        children: window.appState.children
+      });
+
+      gun.get(roomKey).put({
+        updatedAt: nowTs,
+        payload: payloadStr
+      });
+
+      window.saveLocalOnlyState();
+      window.renderAll();
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
+      if (forceNotify) {
+        window.showToast(`👨‍👩‍👧‍👦 [${code}] 비밀번호로 모든 기기 기록이 연동되었어요!`, 'success');
       }
     };
-
-    async function pullFromRestCloud(code) {
-      if (!code || cloudCtx.isApplyingRemote) return;
-      try {
-        const topicUrl = await getNtfyTopicUrl(code);
-        const res = await fetch(`${topicUrl}/json?poll=1&since=all`, { method: 'GET', cache: 'no-store' });
-        if (!res.ok) return;
-        const text = await res.text();
-        const lines = text.trim().split('\n').filter(Boolean);
-        let remoteData = null;
-        for (let i = lines.length - 1; i >= 0; i--) {
-          try {
-            const evt = JSON.parse(lines[i]);
-            if (evt && evt.message) {
-              const parsed = decodePayloadBase64(evt.message);
-              if (parsed && parsed.children) {
-                remoteData = parsed;
-                break;
-              }
-            }
-          } catch (_) {}
-        }
-        if (!remoteData || !remoteData.children) return;
-        if (remoteData.updatedAt && Math.abs(remoteData.updatedAt - cloudCtx.lastPushAt) < 600) return;
-
-        cloudCtx.isApplyingRemote = true;
-        mergeRemotePayloadIntoLocal(remoteData);
-        window.saveLocalOnlyState();
-        window.renderAll();
-        if (window.appState.activeTab === 'village') {
-          window.rebuildVillageCreatures();
-        }
-        const now = new Date();
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mm = String(now.getMinutes()).padStart(2, '0');
-        updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
-      } catch (_) {
-      } finally {
-        cloudCtx.isApplyingRemote = false;
-      }
-    }
 
     window.subscribeToFamilyCloud = async function(code, isManualConnect = false) {
       const safeCode = sanitizeSyncCode(code);
@@ -741,10 +708,11 @@
         cloudCtx.unsubscribe();
         cloudCtx.unsubscribe = null;
       }
-      if (cloudCtx.pollTimer) {
-        clearInterval(cloudCtx.pollTimer);
-        cloudCtx.pollTimer = null;
+      if (cloudCtx.gunNode && cloudCtx.gunListener) {
+        try { cloudCtx.gunNode.off(); } catch (_) {}
       }
+      cloudCtx.gunNode = null;
+      cloudCtx.gunListener = null;
 
       if (!safeCode) {
         window.appState.syncKey = '';
@@ -758,7 +726,7 @@
 
       if (cloudCtx.mode === 'firebase' && cloudCtx.db && cloudCtx.user) {
         const ref = getFamilyDocRef(safeCode);
-        updateCloudBadge(`☁️ [${safeCode}] 연결 중...`);
+        updateCloudBadge(`☁️ [${safeCode}] 연동 중...`);
 
         try {
           const initialSnap = await getDoc(ref);
@@ -812,13 +780,24 @@
       }
 
       cloudCtx.mode = 'zeroconfig';
-      updateCloudBadge(`☁️ [${safeCode}] 연동 중...`);
-      await pullFromRestCloud(safeCode);
-      await window.pushStateToCloud(isManualConnect);
+      const gun = ensureGunInstance();
+      if (!gun) {
+        updateCloudBadge('🔒 로컬 3중 저장 보호 중');
+        return;
+      }
 
-      cloudCtx.pollTimer = setInterval(() => {
-        pullFromRestCloud(safeCode);
-      }, 6000);
+      updateCloudBadge(`☁️ [${safeCode}] 연동 중...`);
+      const roomKey = await getGunRoomKey(safeCode);
+      const node = gun.get(roomKey);
+      cloudCtx.gunNode = node;
+      cloudCtx.gunListener = data => {
+        applyGunRecord(data);
+      };
+      node.on(cloudCtx.gunListener);
+
+      setTimeout(() => {
+        window.pushStateToCloud(isManualConnect);
+      }, 450);
     };
 
     window.openFamilySyncModal = function() {

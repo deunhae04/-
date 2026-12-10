@@ -6,7 +6,6 @@
   <title>우리 가족 학습 성장 플래너</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/gun/examples/gun.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet" />
@@ -46,23 +45,101 @@
   </style>
 </head>
 <body class="min-h-screen bg-gradient-to-br from-indigo-50 via-sky-50 to-amber-50 text-slate-800 antialiased">
+  <!-- 가족 비밀번호(입장 코드) 잠금 화면 -->
+  <div id="family-lock-overlay" class="fixed inset-0 z-[100] bg-gradient-to-br from-indigo-900/90 via-slate-900/90 to-purple-900/90 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 sm:p-7 shadow-2xl border border-indigo-100 space-y-5 text-center">
+      <div class="space-y-1.5">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-indigo-50 border border-indigo-200 flex items-center justify-center text-3xl shadow-sm">🔐</div>
+        <h2 class="font-display text-xl sm:text-2xl font-extrabold text-indigo-950">우리 가족 플래너 입장</h2>
+        <p class="text-xs sm:text-sm font-bold text-slate-500">가족 비밀번호를 입력하면 바로 입장할 수 있어요.</p>
+        <p id="lock-default-hint" class="text-xs font-extrabold text-indigo-600 bg-indigo-50 inline-block px-3 py-1 rounded-full">초기 비밀번호: 1234</p>
+      </div>
+
+      <div class="space-y-2">
+        <input id="lock-passcode-input" type="password" inputmode="numeric" maxlength="8" autocomplete="off"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();verifyFamilyPasscode();}"
+          placeholder="비밀번호 입력"
+          class="w-full text-center tracking-[0.4em] text-2xl font-extrabold px-4 py-3 rounded-2xl border-2 border-indigo-200 focus:border-indigo-500 outline-none bg-slate-50 focus:bg-white text-indigo-950" />
+        <p id="lock-error-msg" class="hidden text-xs sm:text-sm font-extrabold text-rose-600">비밀번호가 일치하지 않아요. 다시 입력해 주세요!</p>
+      </div>
+
+      <!-- 모바일/태블릿용 숫자 키패드 -->
+      <div class="grid grid-cols-3 gap-2">
+        <button type="button" onclick="pressKeypad('1')" class="py-3 rounded-2xl text-lg font-extrabold bg-slate-100 hover:bg-indigo-50 active:scale-95 text-slate-800 transition">1</button>
+        <button type="button" onclick="pressKeypad('2')" class="py-3 rounded-2xl text-lg font-extrabold bg-slate-100 hover:bg-indigo-50 active:scale-95 text-slate-800 transition">2</button>
+        <button type="button" onclick="pressKeypad('3')" class="py-3 rounded-2xl text-lg font-extrabold bg-slate-100 hover:bg-indigo-50 active:scale-95 text-slate-800 transition">3</button>
+        <button type="button" onclick="pressKeypad('4')" class="py-3 rounded-2xl text-lg font-extrabold bg-slate-100 hover:bg-indigo-50 active:scale-95 text-slate-800 transition">4</button>
+        <button type="button" onclick="pressKeypad('5')" class="py-3 rounded-2xl text-lg font-extrabold bg-slate-100 hover:bg-indigo-50 active:scale-95 text-slate-800 transition">5</button>
+        <button type="button" onclick="pressKeypad('6')" class="py-3 rounded-2xl text-lg font-extrabold bg-slate-100 hover:bg-indigo-50 active:scale-95 text-slate-800 transition">6</button>
+        <button type="button" onclick="pressKeypad('7')" class="py-3 rounded-2xl text-lg font-extrabold bg-slate-100 hover:bg-indigo-50 active:scale-95 text-slate-800 transition">7</button>
+        <button type="button" onclick="pressKeypad('8')" class="py-3 rounded-2xl text-lg font-extrabold bg-slate-100 hover:bg-indigo-50 active:scale-95 text-slate-800 transition">8</button>
+        <button type="button" onclick="pressKeypad('9')" class="py-3 rounded-2xl text-lg font-extrabold bg-slate-100 hover:bg-indigo-50 active:scale-95 text-slate-800 transition">9</button>
+        <button type="button" onclick="clearKeypad()" class="py-3 rounded-2xl text-sm font-extrabold bg-rose-50 hover:bg-rose-100 text-rose-700 transition">초기화</button>
+        <button type="button" onclick="pressKeypad('0')" class="py-3 rounded-2xl text-lg font-extrabold bg-slate-100 hover:bg-indigo-50 active:scale-95 text-slate-800 transition">0</button>
+        <button type="button" onclick="backspaceKeypad()" class="py-3 rounded-2xl text-base font-extrabold bg-slate-200 hover:bg-slate-300 text-slate-700 transition">⌫</button>
+      </div>
+
+      <button type="button" onclick="verifyFamilyPasscode()" class="w-full py-3.5 rounded-2xl text-base sm:text-lg font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-md transition">
+        ✨ 입장하기
+      </button>
+    </div>
+  </div>
+
+  <!-- 가족 비밀번호 변경 모달 -->
+  <div id="passcode-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-xl border border-indigo-100 space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 class="font-display text-xl font-extrabold text-slate-900">🔐 가족 비밀번호 변경</h3>
+          <p class="text-xs sm:text-sm font-bold text-slate-500 mt-0.5">새 비밀번호를 저장하면 가족 모든 기기에 함께 적용돼요.</p>
+        </div>
+        <button type="button" onclick="closePasscodeModal()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold transition">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label for="new-passcode-input" class="block text-xs sm:text-sm font-extrabold text-slate-700 mb-1">새 비밀번호 (숫자 4~8자리)</label>
+          <input id="new-passcode-input" type="password" inputmode="numeric" maxlength="8" placeholder="예: 2580" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold tracking-widest" />
+        </div>
+        <div>
+          <label for="confirm-passcode-input" class="block text-xs sm:text-sm font-extrabold text-slate-700 mb-1">새 비밀번호 확인</label>
+          <input id="confirm-passcode-input" type="password" inputmode="numeric" maxlength="8" placeholder="한 번 더 입력"
+            onkeydown="if(event.key==='Enter'){event.preventDefault();submitPasscodeChange();}"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold tracking-widest" />
+        </div>
+        <p id="passcode-change-error" class="hidden text-xs sm:text-sm font-extrabold text-rose-600"></p>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" onclick="closePasscodeModal()" class="px-4 py-2.5 rounded-xl text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">취소</button>
+        <button type="button" onclick="submitPasscodeChange()" class="px-5 py-2.5 rounded-xl text-sm font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">비밀번호 저장</button>
+      </div>
+    </div>
+  </div>
+
   <div class="max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
     <!-- 상단 헤더 -->
-    <header class="bg-white/95 backdrop-blur rounded-2xl shadow-sm border border-indigo-100 p-4 sm:p-5 flex flex-nowrap items-center justify-between gap-2 overflow-x-auto">
-      <div class="shrink-0">
-        <h1 class="font-display text-lg sm:text-2xl lg:text-3xl font-bold text-indigo-950 tracking-tight whitespace-nowrap">
+    <header class="bg-white/95 backdrop-blur rounded-2xl shadow-sm border border-indigo-100 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="font-display text-2xl sm:text-3xl font-bold text-indigo-950 tracking-tight">
           🌟 우리 가족 학습 성장 플래너
         </h1>
       </div>
-
-      <div class="flex flex-nowrap items-center gap-1.5 sm:gap-2 shrink-0">
-        <button type="button" onclick="openFamilySyncModal()" class="px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition whitespace-nowrap">
-          👨‍👩‍👧‍👦 가족과의 연동
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="sync-status-badge" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-sky-50 text-sky-700 border border-sky-200">
+          ☁️ 가족 실시간 연동 준비 중...
+        </span>
+        <button type="button" onclick="triggerHeaderSync()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">
+          ☁️ 지금 동기화
         </button>
-        <button type="button" onclick="exportBackupFile()" class="px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition whitespace-nowrap">
+        <button type="button" onclick="openPasscodeModal()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 transition">
+          🔐 비번 변경
+        </button>
+        <button type="button" onclick="lockPlanner()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">
+          🔒 잠금
+        </button>
+        <button type="button" onclick="exportBackupFile()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">
           💾 백업 저장
         </button>
-        <button type="button" onclick="document.getElementById('backup-file-input').click()" class="px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition whitespace-nowrap">
+        <button type="button" onclick="document.getElementById('backup-file-input').click()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">
           📂 백업 복원
         </button>
         <input type="file" id="backup-file-input" accept=".json,application/json" onchange="importBackupFile(event)" class="hidden" />
@@ -79,7 +156,6 @@
           🧒 이동현
         </button>
       </div>
-
       <div id="child-summary-bar" class="flex flex-wrap items-center gap-2 text-sm sm:text-base font-bold"></div>
     </section>
 
@@ -93,7 +169,6 @@
         <button type="button" onclick="switchTab('calendar')" id="tab-calendar" class="tab-btn px-3.5 py-2 rounded-xl text-sm sm:text-base font-extrabold text-slate-600 hover:bg-slate-100 transition">🗓️ 성장달력</button>
         <button type="button" onclick="switchTab('village')" id="tab-village" class="tab-btn px-3.5 py-2 rounded-xl text-sm sm:text-base font-extrabold text-slate-600 hover:bg-slate-100 transition">🏰 마을탐험</button>
       </div>
-
       <div class="flex items-center gap-2 px-1">
         <label for="planner-date" class="text-sm font-bold text-slate-600">날짜</label>
         <input type="date" id="planner-date" onchange="onDateChange(this.value)" class="px-3 py-1.5 rounded-xl border border-slate-200 text-sm sm:text-base font-bold text-slate-700 bg-white" />
@@ -103,41 +178,8 @@
     <!-- 알림 메시지 박스 -->
     <div id="toast-box" class="hidden rounded-2xl px-4 py-3 text-sm sm:text-base font-bold border shadow-sm"></div>
 
-    <!-- 가족과의 연동 모달 -->
-    <div id="sync-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-      <div class="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-xl border border-indigo-100 space-y-4">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <h3 class="font-display text-xl sm:text-2xl font-extrabold text-slate-900">👨‍👩‍👧‍👦 가족과의 연동</h3>
-            <p class="text-xs sm:text-sm font-bold text-slate-500 mt-0.5">스마트폰·태블릿·PC 어디서든 같은 가족 코드(비밀번호)로 모든 기록이 안전하게 합쳐집니다.</p>
-          </div>
-          <button type="button" onclick="closeFamilySyncModal()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold transition">✕</button>
-        </div>
-
-        <div class="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4 space-y-2">
-          <p class="text-xs sm:text-sm font-extrabold text-indigo-900">📌 우리 가족 비밀 연동 코드 (직접 설정)</p>
-          <div class="flex items-center gap-2">
-            <input id="family-sync-code-input" type="text" onkeydown="if(event.key==='Enter'){event.preventDefault();connectWithFamilyCode();}" placeholder="원하는 가족 비밀번호를 입력하세요 (예: 1234, 우리집비번)" class="flex-1 px-3.5 py-2.5 rounded-xl border border-indigo-300 bg-white font-extrabold text-slate-800" />
-            <button type="button" onclick="connectWithFamilyCode()" class="px-4 py-2.5 rounded-xl text-sm font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition shrink-0">
-              연동하기
-            </button>
-          </div>
-          <p class="text-xs font-bold text-slate-600 leading-relaxed">
-            ✅ <strong>비밀번호 직접 설정:</strong> 처음 사용하실 때 원하는 비밀번호를 직접 입력해 연동하신 뒤, 다른 기기에서도 <strong>똑같은 비밀번호</strong>를 입력하시면 기록이 지워지지 않고 안전하게 합쳐집니다.
-          </p>
-        </div>
-
-        <div class="flex items-center justify-end gap-2 pt-1">
-          <span id="sync-modal-status" class="text-xs sm:text-sm font-bold text-emerald-700 mr-auto">가족과의 연동 활성화됨</span>
-          <button type="button" onclick="closeFamilySyncModal()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
-            닫기
-          </button>
-        </div>
-      </div>
-    </div>
-
     <!-- 단짝 선택 모달 -->
-    <div id="partner-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div id="partner-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-xl border border-purple-100 space-y-4">
         <div class="flex items-center justify-between gap-2">
           <div>
@@ -146,7 +188,6 @@
           </div>
           <button type="button" onclick="closePartnerModal()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold transition">✕</button>
         </div>
-
         <div class="flex flex-wrap items-center gap-2 bg-purple-50/70 p-3.5 rounded-2xl border border-purple-100">
           <label for="partner-name-input" class="text-sm font-extrabold text-purple-900 shrink-0">단짝 이름</label>
           <input id="partner-name-input" type="text" maxlength="12" placeholder="예: 별빛이, 구름이" class="flex-1 min-w-[160px] px-3.5 py-2 rounded-xl border border-purple-200 bg-white font-bold text-slate-800" />
@@ -154,7 +195,6 @@
             이름 저장
           </button>
         </div>
-
         <div id="partner-picker-grid" class="grid grid-cols-3 sm:grid-cols-6 gap-2.5"></div>
       </div>
     </div>
@@ -190,14 +230,12 @@
           </div>
           <span id="self-tasks-count-badge" class="text-sm sm:text-base font-extrabold px-3.5 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">0 / 7개</span>
         </div>
-
         <div class="flex flex-col sm:flex-row gap-2.5">
           <input id="self-task-input" type="text" onkeydown="if(event.key==='Enter'){event.preventDefault();addSelfTask();}" placeholder="예: 책상 정리하기, 줄넘기 100개, 동생 도와주기" class="flex-1 px-4 py-3 rounded-xl border border-slate-200 font-bold text-slate-800 bg-slate-50/60 focus:bg-white focus:border-emerald-400 outline-none" />
           <button type="button" onclick="addSelfTask()" class="px-5 py-3 rounded-xl text-base sm:text-lg font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition shrink-0">
             + 추가 (+1⭐)
           </button>
         </div>
-
         <div id="self-tasks-list" class="space-y-2"></div>
       </div>
 
@@ -250,7 +288,6 @@
           </button>
         </div>
       </div>
-
       <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-3">
         <h3 class="font-display text-lg font-bold text-slate-800">📖 최근 독서 기록</h3>
         <div id="reading-history-list" class="space-y-2.5"></div>
@@ -297,7 +334,6 @@
           </button>
         </div>
       </div>
-
       <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-3">
         <h3 class="font-display text-lg font-bold text-slate-800">📒 작성한 일기 목록</h3>
         <div id="diary-history-list" class="space-y-2.5"></div>
@@ -359,6 +395,7 @@
         </div>
 
         <div id="village-canvas-wrap" class="w-full h-[360px] sm:h-[440px] rounded-2xl overflow-hidden border border-slate-200 bg-sky-100 relative"></div>
+
         <div id="village-action-banner" class="rounded-xl px-4 py-3 bg-indigo-50/90 border border-indigo-200 text-base sm:text-lg font-extrabold text-indigo-900">
           💬 마을의 캐릭터를 클릭하면 말풍선 대화와 신나는 개인기 동작을 보여줘요!
         </div>
@@ -386,520 +423,15 @@
     </section>
   </div>
 
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-    const GUN_PEERS = [
-      'https://gun-manhattan.herokuapp.com/gun',
-      'https://relay.peer.ooo/gun',
-      'https://peer.wallie.io/gun',
-      'https://gundb-multiserver.herokuapp.com/gun',
-      'https://gun-us.herokuapp.com/gun'
-    ];
-
-    const cloudCtx = {
-      mode: 'zeroconfig',
-      db: null,
-      auth: null,
-      user: null,
-      appId: typeof __app_id !== 'undefined' ? __app_id : 'default-app-id',
-      unsubscribe: null,
-      gunInstance: null,
-      gunNode: null,
-      gunListener: null,
-      pollTimer: null,
-      isApplyingRemote: false,
-      lastPushAt: 0
-    };
-
-    function sanitizeSyncCode(raw) {
-      return String(raw || '').trim().toLowerCase().replace(/[^a-z0-9가-힣_-]/g, '');
-    }
-
-    function getFamilyDocRef(code) {
-      const safeCode = sanitizeSyncCode(code);
-      return doc(cloudCtx.db, 'artifacts', cloudCtx.appId, 'public', 'data', 'familyPlanners', safeCode);
-    }
-
-    async function getGunRoomKey(code) {
-      const data = new TextEncoder().encode(`fgp_v6_${code}`);
-      if (window.crypto && window.crypto.subtle) {
-        const hashBuf = await window.crypto.subtle.digest('SHA-256', data);
-        const hex = Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
-        return `room_${hex.slice(0, 32)}`;
-      }
-      let h = 2166136261;
-      for (let i = 0; i < data.length; i++) {
-        h ^= data[i];
-        h = Math.imul(h, 16777619);
-      }
-      return `room_${(h >>> 0).toString(16)}`;
-    }
-
-    function ensureGunInstance() {
-      if (cloudCtx.gunInstance) return cloudCtx.gunInstance;
-      if (typeof window.Gun === 'undefined') return null;
-      cloudCtx.gunInstance = window.Gun({
-        peers: GUN_PEERS,
-        localStorage: false,
-        radisk: false
-      });
-      return cloudCtx.gunInstance;
-    }
-
-    // 두 기기의 기록을 절대 삭제하지 않고 안전하게 병합(Merge)하는 함수
-    function safeMergeChildRecords(localChild, remoteChild) {
-      if (!remoteChild) return localChild;
-      if (!localChild) return remoteChild;
-
-      const mergedDailyChecks = { ...(localChild.dailyChecks || {}) };
-      const mergedCheckTimestamps = { ...(localChild.checkTimestamps || {}), ...(remoteChild.checkTimestamps || {}) };
-
-      Object.entries(remoteChild.dailyChecks || {}).forEach(([k, remoteVal]) => {
-        const localVal = mergedDailyChecks[k];
-        if (typeof remoteVal === 'boolean') {
-          const lTs = (localChild.checkTimestamps || {})[k] || 0;
-          const rTs = (remoteChild.checkTimestamps || {})[k] || 0;
-          if (rTs > lTs) {
-            mergedDailyChecks[k] = remoteVal;
-          } else if (lTs > rTs) {
-            mergedDailyChecks[k] = Boolean(localVal);
-          } else {
-            mergedDailyChecks[k] = Boolean(localVal || remoteVal);
-          }
-        } else if (remoteVal && typeof remoteVal === 'object') {
-          const baseObj = (localVal && typeof localVal === 'object') ? { ...localVal } : {};
-          Object.entries(remoteVal).forEach(([subKey, subVal]) => {
-            if (subKey === 'praiseCount') {
-              baseObj.praiseCount = Math.max(baseObj.praiseCount || 0, subVal || 0);
-            } else {
-              const tsKey = `${k}_${subKey}`;
-              const lTs = (localChild.checkTimestamps || {})[tsKey] || 0;
-              const rTs = (remoteChild.checkTimestamps || {})[tsKey] || 0;
-              if (rTs > lTs) {
-                baseObj[subKey] = Boolean(subVal);
-              } else if (lTs > rTs) {
-                baseObj[subKey] = Boolean(baseObj[subKey]);
-              } else {
-                baseObj[subKey] = Boolean(baseObj[subKey] || subVal);
-              }
-            }
-          });
-          mergedDailyChecks[k] = baseObj;
-        }
-      });
-
-      const mergedExtraReading = { ...(localChild.extraReadingDates || {}) };
-      Object.entries(remoteChild.extraReadingDates || {}).forEach(([dStr, rVal]) => {
-        const lNum = typeof mergedExtraReading[dStr] === 'number' ? mergedExtraReading[dStr] : (mergedExtraReading[dStr] ? 1 : 0);
-        const rNum = typeof rVal === 'number' ? rVal : (rVal ? 1 : 0);
-        const tsKey = `extra_${dStr}`;
-        const lTs = (localChild.checkTimestamps || {})[tsKey] || 0;
-        const rTs = (remoteChild.checkTimestamps || {})[tsKey] || 0;
-        const best = rTs > lTs ? rNum : (lTs > rTs ? lNum : Math.max(lNum, rNum));
-        if (best > 0) mergedExtraReading[dStr] = best;
-        else delete mergedExtraReading[dStr];
-      });
-
-      const mergedSelfTasks = { ...(localChild.selfTasksByDate || {}) };
-      Object.entries(remoteChild.selfTasksByDate || {}).forEach(([dStr, rList]) => {
-        const lList = Array.isArray(mergedSelfTasks[dStr]) ? mergedSelfTasks[dStr] : [];
-        const map = new Map();
-        lList.forEach(item => map.set(item.id || item.title, item));
-        (Array.isArray(rList) ? rList : []).forEach(item => map.set(item.id || item.title, item));
-        mergedSelfTasks[dStr] = Array.from(map.values()).slice(0, 7);
-      });
-
-      const readingMap = new Map();
-      (localChild.readings || []).forEach(r => readingMap.set(String(r.id), r));
-      (remoteChild.readings || []).forEach(r => readingMap.set(String(r.id), r));
-      const mergedReadings = Array.from(readingMap.values()).sort((a, b) => (b.id || 0) - (a.id || 0));
-
-      const diaryMap = new Map();
-      (localChild.diaries || []).forEach(d => diaryMap.set(String(d.id), d));
-      (remoteChild.diaries || []).forEach(d => diaryMap.set(String(d.id), d));
-      const mergedDiaries = Array.from(diaryMap.values()).sort((a, b) => (b.id || 0) - (a.id || 0));
-
-      const libMap = new Map();
-      (localChild.library || []).forEach(b => libMap.set(b.title, { ...b }));
-      (remoteChild.library || []).forEach(b => {
-        const prev = libMap.get(b.title);
-        if (!prev) {
-          libMap.set(b.title, { ...b });
-        } else {
-          libMap.set(b.title, {
-            title: b.title,
-            readCount: Math.max(prev.readCount || 1, b.readCount || 1),
-            totalMinutes: Math.max(prev.totalMinutes || 0, b.totalMinutes || 0),
-            lastDate: (prev.lastDate || '') >= (b.lastDate || '') ? prev.lastDate : b.lastDate
-          });
-        }
-      });
-
-      const creatureMap = new Map();
-      const makeCreatureKey = c => `${c.speciesId}_${c.attr}_${c.trait}`;
-      (localChild.creatures || []).forEach(c => creatureMap.set(makeCreatureKey(c), { ...c }));
-      (remoteChild.creatures || []).forEach(c => {
-        const key = makeCreatureKey(c);
-        const prev = creatureMap.get(key);
-        if (!prev) {
-          creatureMap.set(key, { ...c });
-        } else {
-          creatureMap.set(key, {
-            ...prev,
-            ...c,
-            level: Math.max(prev.level || 1, c.level || 1),
-            summonCount: Math.max(prev.summonCount || 1, c.summonCount || 1),
-            favorite: Boolean(prev.favorite || c.favorite)
-          });
-        }
-      });
-
-      const mergedStars = Math.max(localChild.stars || 0, remoteChild.stars || 0);
-
-      const useRemotePartner = (remoteChild.partnerUpdatedAt || 0) >= (localChild.partnerUpdatedAt || 0);
-      const mergedPartner = useRemotePartner
-        ? { ...(localChild.partner || {}), ...(remoteChild.partner || {}) }
-        : { ...(remoteChild.partner || {}), ...(localChild.partner || {}) };
-
-      const mergedMomOverrides = {
-        ...(localChild.momSubjectOverrides || {}),
-        ...(remoteChild.momSubjectOverrides || {})
-      };
-
-      return {
-        ...localChild,
-        ...remoteChild,
-        stars: mergedStars,
-        partner: mergedPartner,
-        partnerUpdatedAt: Math.max(localChild.partnerUpdatedAt || 0, remoteChild.partnerUpdatedAt || 0),
-        dailyChecks: mergedDailyChecks,
-        checkTimestamps: mergedCheckTimestamps,
-        momSubjectOverrides: mergedMomOverrides,
-        extraReadingDates: mergedExtraReading,
-        selfTasksByDate: mergedSelfTasks,
-        readings: mergedReadings,
-        diaries: mergedDiaries,
-        library: Array.from(libMap.values()),
-        creatures: Array.from(creatureMap.values())
-      };
-    }
-
-    function mergeRemotePayloadIntoLocal(remoteData) {
-      if (!remoteData || !remoteData.children) return false;
-      let changed = false;
-      ['changhyun', 'donghyun'].forEach(cid => {
-        const beforeStr = JSON.stringify(window.appState.children[cid]);
-        const merged = safeMergeChildRecords(
-          window.appState.children[cid],
-          remoteData.children[cid]
-        );
-        const afterStr = JSON.stringify(merged);
-        if (beforeStr !== afterStr) {
-          changed = true;
-        }
-        window.appState.children[cid] = merged;
-      });
-      return changed;
-    }
-
-    function updateCloudBadge(text) {
-      const modalStatus = document.getElementById('sync-modal-status');
-      if (modalStatus) modalStatus.textContent = text;
-    }
-
-    function applyGunRecord(record) {
-      if (!record || !record.payload || cloudCtx.isApplyingRemote) return;
-      try {
-        const remoteData = typeof record.payload === 'string' ? JSON.parse(record.payload) : record.payload;
-        if (!remoteData || !remoteData.children) return;
-
-        cloudCtx.isApplyingRemote = true;
-        const hasNewData = mergeRemotePayloadIntoLocal(remoteData);
-        window.saveLocalOnlyState();
-        if (hasNewData) {
-          window.renderAll();
-          if (window.appState.activeTab === 'village') {
-            window.rebuildVillageCreatures();
-          }
-        }
-        const now = new Date();
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mm = String(now.getMinutes()).padStart(2, '0');
-        updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
-      } catch (_) {
-      } finally {
-        cloudCtx.isApplyingRemote = false;
-      }
-    }
-
-    async function pullFromGunOnce(code) {
-      const gun = ensureGunInstance();
-      if (!gun || !code) return;
-      const roomKey = await getGunRoomKey(code);
-      gun.get(roomKey).once(data => {
-        applyGunRecord(data);
-      });
-    }
-
-    window.pushStateToCloud = async function(forceNotify = false) {
-      if (cloudCtx.isApplyingRemote) return;
-      const code = sanitizeSyncCode(window.appState.syncKey);
-      if (!code) {
-        updateCloudBadge('가족 비밀번호를 입력해 주세요');
-        if (forceNotify) {
-          window.openFamilySyncModal();
-          window.showToast('원하시는 가족 비밀번호를 입력해 주세요!', 'warn');
-        }
-        return;
-      }
-      window.appState.syncKey = code;
-
-      if (cloudCtx.mode === 'firebase' && cloudCtx.db && cloudCtx.user) {
-        try {
-          const ref = getFamilyDocRef(code);
-          const snap = await getDoc(ref);
-          if (snap.exists()) {
-            mergeRemotePayloadIntoLocal(snap.data());
-          }
-          cloudCtx.lastPushAt = Date.now();
-          await setDoc(ref, {
-            syncKey: code,
-            updatedAt: cloudCtx.lastPushAt,
-            children: window.appState.children
-          });
-          window.saveLocalOnlyState();
-          window.renderAll();
-          const now = new Date();
-          const hh = String(now.getHours()).padStart(2, '0');
-          const mm = String(now.getMinutes()).padStart(2, '0');
-          updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
-          if (forceNotify) {
-            window.showToast(`👨‍👩‍👧‍👦 [${code}] 비밀번호로 모든 기기 기록이 연동되었어요!`, 'success');
-          }
-        } catch (err) {
-          console.warn('Firebase 동기화 오류:', err);
-          updateCloudBadge('🔒 로컬 3중 저장 보호 중');
-        }
-        return;
-      }
-
-      const gun = ensureGunInstance();
-      if (!gun) {
-        window.saveLocalOnlyState();
-        updateCloudBadge('🔒 로컬 3중 저장 보호 중');
-        return;
-      }
-
-      const roomKey = await getGunRoomKey(code);
-      gun.get(roomKey).once(latest => {
-        if (latest && latest.payload && !cloudCtx.isApplyingRemote) {
-          try {
-            const parsedLatest = typeof latest.payload === 'string' ? JSON.parse(latest.payload) : latest.payload;
-            cloudCtx.isApplyingRemote = true;
-            mergeRemotePayloadIntoLocal(parsedLatest);
-          } catch (_) {
-          } finally {
-            cloudCtx.isApplyingRemote = false;
-          }
-        }
-
-        const nowTs = Date.now();
-        cloudCtx.lastPushAt = nowTs;
-        const payloadStr = JSON.stringify({
-          syncKey: code,
-          updatedAt: nowTs,
-          children: window.appState.children
-        });
-
-        gun.get(roomKey).put({
-          updatedAt: nowTs,
-          payload: payloadStr
-        });
-
-        window.saveLocalOnlyState();
-        window.renderAll();
-        const now = new Date();
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mm = String(now.getMinutes()).padStart(2, '0');
-        updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
-        if (forceNotify) {
-          window.showToast(`👨‍👩‍👧‍👦 [${code}] 비밀번호로 모든 기기 기록이 연동되었어요!`, 'success');
-        }
-      });
-    };
-
-    window.subscribeToFamilyCloud = async function(code, isManualConnect = false) {
-      const safeCode = sanitizeSyncCode(code);
-      if (cloudCtx.unsubscribe) {
-        cloudCtx.unsubscribe();
-        cloudCtx.unsubscribe = null;
-      }
-      if (cloudCtx.gunNode && cloudCtx.gunListener) {
-        try { cloudCtx.gunNode.off(); } catch (_) {}
-      }
-      if (cloudCtx.pollTimer) {
-        clearInterval(cloudCtx.pollTimer);
-        cloudCtx.pollTimer = null;
-      }
-      cloudCtx.gunNode = null;
-      cloudCtx.gunListener = null;
-
-      if (!safeCode) {
-        window.appState.syncKey = '';
-        window.saveLocalOnlyState();
-        updateCloudBadge('가족 비밀번호를 입력해 주세요');
-        return;
-      }
-
-      window.appState.syncKey = safeCode;
-      window.saveLocalOnlyState();
-
-      if (cloudCtx.mode === 'firebase' && cloudCtx.db && cloudCtx.user) {
-        const ref = getFamilyDocRef(safeCode);
-        updateCloudBadge(`☁️ [${safeCode}] 연동 중...`);
-
-        try {
-          const initialSnap = await getDoc(ref);
-          if (initialSnap.exists()) {
-            cloudCtx.isApplyingRemote = true;
-            mergeRemotePayloadIntoLocal(initialSnap.data());
-            window.saveLocalOnlyState();
-            window.renderAll();
-            if (window.appState.activeTab === 'village') window.rebuildVillageCreatures();
-            cloudCtx.isApplyingRemote = false;
-          }
-          await window.pushStateToCloud(false);
-        } catch (e) {
-          cloudCtx.isApplyingRemote = false;
-          console.warn('초기 병합 중 오류:', e);
-        }
-
-        cloudCtx.unsubscribe = onSnapshot(
-          ref,
-          snap => {
-            if (!snap.exists()) return;
-            const remote = snap.data();
-            if (remote.updatedAt && Math.abs(remote.updatedAt - cloudCtx.lastPushAt) < 800) return;
-
-            cloudCtx.isApplyingRemote = true;
-            try {
-              mergeRemotePayloadIntoLocal(remote);
-              window.saveLocalOnlyState();
-              window.renderAll();
-              if (window.appState.activeTab === 'village') {
-                window.rebuildVillageCreatures();
-              }
-              const now = new Date();
-              const hh = String(now.getHours()).padStart(2, '0');
-              const mm = String(now.getMinutes()).padStart(2, '0');
-              updateCloudBadge(`☁️ 가족과의 연동 완료 (${hh}:${mm})`);
-            } finally {
-              cloudCtx.isApplyingRemote = false;
-            }
-          },
-          err => {
-            console.warn('실시간 구독 오류:', err);
-            updateCloudBadge('🔒 로컬 3중 저장 보호 중');
-          }
-        );
-
-        if (isManualConnect) {
-          window.showToast(`👨‍👩‍👧‍👦 '${safeCode}' 비밀번호로 모든 기기 기록이 안전하게 연동되었어요!`, 'success');
-        }
-        return;
-      }
-
-      cloudCtx.mode = 'zeroconfig';
-      const gun = ensureGunInstance();
-      if (!gun) {
-        updateCloudBadge('🔒 로컬 3중 저장 보호 중');
-        return;
-      }
-
-      updateCloudBadge(`☁️ [${safeCode}] 연동 중...`);
-      const roomKey = await getGunRoomKey(safeCode);
-      const node = gun.get(roomKey);
-      cloudCtx.gunNode = node;
-      cloudCtx.gunListener = data => {
-        applyGunRecord(data);
-      };
-      node.on(cloudCtx.gunListener);
-
-      cloudCtx.pollTimer = setInterval(() => {
-        if (!document.hidden && window.appState?.syncKey) {
-          pullFromGunOnce(window.appState.syncKey);
-        }
-      }, 6000);
-
-      setTimeout(() => {
-        window.pushStateToCloud(isManualConnect);
-      }, 450);
-    };
-
-    window.openFamilySyncModal = function() {
-      const modal = document.getElementById('sync-modal');
-      const input = document.getElementById('family-sync-code-input');
-      if (input) input.value = sanitizeSyncCode(window.appState.syncKey);
-      if (modal) modal.classList.remove('hidden');
-    };
-
-    window.closeFamilySyncModal = function() {
-      const modal = document.getElementById('sync-modal');
-      if (modal) modal.classList.add('hidden');
-    };
-
-    window.connectWithFamilyCode = async function() {
-      const input = document.getElementById('family-sync-code-input');
-      const code = sanitizeSyncCode(input?.value);
-      if (!code) {
-        window.showToast('사용하실 가족 비밀번호를 먼저 입력해 주세요!', 'warn');
-        if (input) input.focus();
-        return;
-      }
-      if (input) input.value = code;
-      await window.subscribeToFamilyCloud(code, true);
-      window.closeFamilySyncModal();
-    };
-
-    (async function initCloudSync() {
-      try {
-        if (typeof __firebase_config !== 'undefined') {
-          const firebaseConfig = JSON.parse(__firebase_config);
-          const app = initializeApp(firebaseConfig);
-          cloudCtx.db = getFirestore(app);
-          cloudCtx.auth = getAuth(app);
-
-          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-            const cred = await signInWithCustomToken(cloudCtx.auth, __initial_auth_token);
-            cloudCtx.user = cred.user;
-          } else {
-            const cred = await signInAnonymously(cloudCtx.auth);
-            cloudCtx.user = cred.user;
-          }
-          cloudCtx.mode = 'firebase';
-        } else {
-          cloudCtx.mode = 'zeroconfig';
-        }
-
-        const initialCode = sanitizeSyncCode(window.appState.syncKey);
-        await window.subscribeToFamilyCloud(initialCode, false);
-      } catch (e) {
-        console.warn('Firebase 초기화 생략, 무설정 클라우드 연동으로 전환:', e);
-        cloudCtx.mode = 'zeroconfig';
-        const initialCode = sanitizeSyncCode(window.appState.syncKey);
-        await window.subscribeToFamilyCloud(initialCode, false);
-      }
-    })();
-  </script>
-
   <script>
+    // =========================================================================
+    // 1. 기본 설정 및 로컬 3중 저장소
+    // =========================================================================
     const STORAGE_KEY = 'FAMILY_GROWTH_PLANNER_MASTER_v6';
     const IDB_DB_NAME = 'FamilyGrowthPlannerDB';
     const IDB_STORE_NAME = 'plannerState';
     const MOM_SUBJECT_OPTIONS = ['엄마국어', '엄마수학'];
+
     const CHILD_CONFIGS = {
       changhyun: {
         name: '이창현',
@@ -946,6 +478,25 @@
       };
     }
 
+    function normalizeChildState(childId, incoming) {
+      const base = createInitialChildState(childId);
+      const src = incoming || {};
+      return {
+        ...base,
+        ...src,
+        partner: { ...base.partner, ...(src.partner || {}) },
+        dailyChecks: { ...base.dailyChecks, ...(src.dailyChecks || {}) },
+        checkTimestamps: { ...base.checkTimestamps, ...(src.checkTimestamps || {}) },
+        momSubjectOverrides: { ...base.momSubjectOverrides, ...(src.momSubjectOverrides || {}) },
+        extraReadingDates: { ...base.extraReadingDates, ...(src.extraReadingDates || {}) },
+        selfTasksByDate: { ...base.selfTasksByDate, ...(src.selfTasksByDate || {}) },
+        readings: Array.isArray(src.readings) ? src.readings : [],
+        diaries: Array.isArray(src.diaries) ? src.diaries : [],
+        library: Array.isArray(src.library) ? src.library : [],
+        creatures: Array.isArray(src.creatures) ? src.creatures : []
+      };
+    }
+
     function mergePlannerState(parsed) {
       const fallback = {
         activeChild: 'changhyun',
@@ -954,7 +505,8 @@
         villageZone: 'all',
         selectedWeather: '☀️ 맑음',
         selectedMood: '😄 신나요',
-        syncKey: '',
+        familyPasscode: '1234',
+        passcodeChanged: false,
         children: {
           changhyun: createInitialChildState('changhyun'),
           donghyun: createInitialChildState('donghyun')
@@ -963,30 +515,19 @@
 
       if (!parsed || !parsed.children) return fallback;
 
+      const mergedChildren = {};
       ['changhyun', 'donghyun'].forEach(cid => {
-        const base = createInitialChildState(cid);
-        const incoming = parsed.children[cid] || {};
-        parsed.children[cid] = {
-          ...base,
-          ...incoming,
-          partner: { ...base.partner, ...(incoming.partner || {}) },
-          dailyChecks: { ...base.dailyChecks, ...(incoming.dailyChecks || {}) },
-          checkTimestamps: { ...base.checkTimestamps, ...(incoming.checkTimestamps || {}) },
-          momSubjectOverrides: { ...base.momSubjectOverrides, ...(incoming.momSubjectOverrides || {}) },
-          extraReadingDates: { ...base.extraReadingDates, ...(incoming.extraReadingDates || {}) },
-          selfTasksByDate: { ...base.selfTasksByDate, ...(incoming.selfTasksByDate || {}) },
-          readings: Array.isArray(incoming.readings) ? incoming.readings : [],
-          diaries: Array.isArray(incoming.diaries) ? incoming.diaries : [],
-          library: Array.isArray(incoming.library) ? incoming.library : [],
-          creatures: Array.isArray(incoming.creatures) ? incoming.creatures : []
-        };
+        mergedChildren[cid] = normalizeChildState(cid, parsed.children[cid]);
       });
 
       return {
         ...fallback,
         ...parsed,
+        children: mergedChildren,
         activeDate: parsed.activeDate || getTodayISO(),
-        activeTab: parsed.activeTab || 'planner'
+        activeTab: parsed.activeTab || 'planner',
+        familyPasscode: parsed.familyPasscode || '1234',
+        passcodeChanged: !!parsed.passcodeChanged
       };
     }
 
@@ -1048,9 +589,10 @@
           window.appState = appState;
           localStorage.setItem(STORAGE_KEY, raw);
           window.name = raw;
+          updateLockHintUI();
           renderAll();
           if (appState.activeTab === 'village') rebuildVillageCreatures();
-          showToast('🔒 IndexedDB 3중 저장소에서 기존 학습 데이터를 자동 복구했어요!', 'success');
+          showToast('🔒 로컬 백업 저장소에서 기존 학습 데이터를 복구했어요!', 'success');
         }
       } catch (e) {
         console.warn('IndexedDB 복구 확인 생략:', e);
@@ -1059,6 +601,9 @@
 
     let appState = loadInitialState();
     window.appState = appState;
+    window.normalizeChildState = normalizeChildState;
+    window.mergePlannerState = mergePlannerState;
+
     const MAX_STAGE_CREATURES = 24;
     const DEX_PAGE_SIZE = 18;
     const dexUiState = {
@@ -1067,26 +612,6 @@
       sortBy: 'recent',
       page: 1,
       stageSeed: 0
-    };
-
-    const threeCtx = {
-      initialized: false,
-      scene: null,
-      camera: null,
-      renderer: null,
-      groundMesh: null,
-      creatureGroup: null,
-      creaturesMeta: [],
-      raycaster: null,
-      pointer: null,
-      isDragging: false,
-      prevPointerX: 0,
-      prevPointerY: 0,
-      dragDistance: 0,
-      camAngleY: 0.45,
-      camAngleX: 0.58,
-      camRadius: 13.5,
-      animId: null
     };
 
     function saveLocalOnlyState() {
@@ -1102,16 +627,17 @@
     }
     window.saveLocalOnlyState = saveLocalOnlyState;
 
-    function saveState() {
+    // scope: 'child' (현재 선택된 아이만) | 'settings' (가족 비밀번호) | 'all' (전체)
+    function saveState(scope = 'child') {
       saveLocalOnlyState();
-      if (typeof window.pushStateToCloud === 'function') {
-        window.pushStateToCloud(false);
+      if (typeof window.pushCloudState === 'function') {
+        window.pushCloudState(scope, appState.activeChild);
       }
     }
 
     function exportBackupFile() {
       try {
-        saveState();
+        saveLocalOnlyState();
         const serialized = JSON.stringify(appState, null, 2);
         const blob = new Blob([serialized], { type: 'application/json;charset=utf-8' });
         const url = URL.createObjectURL(blob);
@@ -1141,7 +667,8 @@
             return;
           }
           appState = mergePlannerState(parsed);
-          saveState();
+          saveState('all');
+          updateLockHintUI();
           renderAll();
           if (appState.activeTab === 'village') {
             updateVillageTheme();
@@ -1220,435 +747,128 @@
       return appState.children[appState.activeChild] || appState.children.changhyun;
     }
 
-    function selectChild(childId) {
-      if (!appState.children[childId]) return;
-      appState.activeChild = childId;
-      saveState();
-      renderAll();
-      if (appState.activeTab === 'village') {
-        rebuildVillageCreatures();
-      }
+    // =========================================================================
+    // 2. 가족 비밀번호(입장 코드) 잠금 및 변경 로직
+    // =========================================================================
+    const SESSION_UNLOCK_KEY = 'FAMILY_PLANNER_SESSION_UNLOCKED_v1';
+
+    function updateLockHintUI() {
+      const hint = document.getElementById('lock-default-hint');
+      if (!hint) return;
+      hint.classList.toggle('hidden', !!appState.passcodeChanged);
     }
 
-    function onDateChange(val) {
-      if (!val) return;
-      appState.activeDate = val;
-      saveState();
-      renderAll();
-    }
-
-    function addSelfTask() {
-      const input = document.getElementById('self-task-input');
-      const title = (input?.value || '').trim();
-      if (!title) {
-        showToast('스스로 해낸 일을 적어주세요!', 'warn');
-        return;
-      }
-      const child = getActiveChild();
-      const dateStr = appState.activeDate;
-      if (!child.selfTasksByDate) child.selfTasksByDate = {};
-      const list = Array.isArray(child.selfTasksByDate[dateStr]) ? child.selfTasksByDate[dateStr] : [];
-      if (list.length >= 7) {
-        showToast('스스로 한 일은 하루 최대 7개까지 추가할 수 있어요!', 'warn');
-        return;
-      }
-      list.push({
-        id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        title
-      });
-      child.selfTasksByDate[dateStr] = list;
-      child.stars = (child.stars || 0) + 1;
+    function showLockScreen() {
+      const overlay = document.getElementById('family-lock-overlay');
+      const input = document.getElementById('lock-passcode-input');
+      const err = document.getElementById('lock-error-msg');
+      updateLockHintUI();
       if (input) input.value = '';
-      saveState();
-      renderAll();
-      showToast('🌱 스스로 한 일 추가 완료! (+1⭐)', 'success');
+      if (err) err.classList.add('hidden');
+      if (overlay) overlay.classList.remove('hidden');
     }
 
-    function removeSelfTask(taskId) {
-      const child = getActiveChild();
-      const dateStr = appState.activeDate;
-      const list = Array.isArray(child.selfTasksByDate?.[dateStr]) ? child.selfTasksByDate[dateStr] : [];
-      const nextList = list.filter(item => item.id !== taskId);
-      if (nextList.length === list.length) return;
-      child.selfTasksByDate[dateStr] = nextList;
-      child.stars = Math.max(0, (child.stars || 0) - 1);
-      saveState();
-      renderAll();
+    function hideLockScreen() {
+      const overlay = document.getElementById('family-lock-overlay');
+      if (overlay) overlay.classList.add('hidden');
     }
 
-    function claimExtraReading() {
-      const child = getActiveChild();
-      const dateStr = appState.activeDate;
-      if (!child.extraReadingDates) child.extraReadingDates = {};
-      if (!child.checkTimestamps) child.checkTimestamps = {};
-      const curVal = child.extraReadingDates[dateStr];
-      const curCount = typeof curVal === 'number' ? curVal : (curVal ? 1 : 0);
-      const nextCount = curCount + 1;
-      child.extraReadingDates[dateStr] = nextCount;
-      child.checkTimestamps[`extra_${dateStr}`] = Date.now();
-      child.stars = (child.stars || 0) + 3;
-      saveState();
-      renderAll();
-      showToast('📖 추가 독서 30분 적립 완료! (+3⭐)', 'success');
-    }
-
-    function cancelExtraReading() {
-      const child = getActiveChild();
-      const dateStr = appState.activeDate;
-      if (!child.extraReadingDates) child.extraReadingDates = {};
-      if (!child.checkTimestamps) child.checkTimestamps = {};
-      const curVal = child.extraReadingDates[dateStr];
-      const curCount = typeof curVal === 'number' ? curVal : (curVal ? 1 : 0);
-      if (curCount <= 0) return;
-      const nextCount = curCount - 1;
-      if (nextCount > 0) child.extraReadingDates[dateStr] = nextCount;
-      else delete child.extraReadingDates[dateStr];
-      child.checkTimestamps[`extra_${dateStr}`] = Date.now();
-      child.stars = Math.max(0, (child.stars || 0) - 3);
-      saveState();
-      renderAll();
-    }
-
-    function stampPraise() {
-      const child = getActiveChild();
-      const dateStr = appState.activeDate;
-      if (!child.dailyChecks[dateStr] || typeof child.dailyChecks[dateStr] !== 'object') {
-        child.dailyChecks[dateStr] = {};
+    function pressKeypad(digit) {
+      const input = document.getElementById('lock-passcode-input');
+      const err = document.getElementById('lock-error-msg');
+      if (!input) return;
+      if (err) err.classList.add('hidden');
+      if (input.value.length < 8) {
+        input.value += digit;
       }
-      const cur = child.dailyChecks[dateStr].praiseCount || 0;
-      child.dailyChecks[dateStr].praiseCount = cur + 1;
-      child.stars = (child.stars || 0) + 3;
-      saveState();
-      renderAll();
-      showToast('💮 칭찬 도장 쾅! (+3⭐)', 'success');
     }
 
-    function selectWeather(w) {
-      appState.selectedWeather = w;
-      document.querySelectorAll('.weather-btn').forEach(btn => {
-        const active = btn.dataset.weather === w;
-        btn.className = active
-          ? 'weather-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-100 text-amber-900 border border-amber-300'
-          : 'weather-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200';
-      });
-      saveState();
+    function clearKeypad() {
+      const input = document.getElementById('lock-passcode-input');
+      const err = document.getElementById('lock-error-msg');
+      if (input) input.value = '';
+      if (err) err.classList.add('hidden');
     }
 
-    function selectMood(m) {
-      appState.selectedMood = m;
-      document.querySelectorAll('.mood-btn').forEach(btn => {
-        const active = btn.dataset.mood === m;
-        btn.className = active
-          ? 'mood-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-100 text-indigo-900 border border-indigo-300'
-          : 'mood-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200';
-      });
-      saveState();
+    function backspaceKeypad() {
+      const input = document.getElementById('lock-passcode-input');
+      if (input) input.value = input.value.slice(0, -1);
     }
 
-    function saveReadingLog() {
-      const titleInput = document.getElementById('book-title-input');
-      const minInput = document.getElementById('book-minutes-input');
-      const noteInput = document.getElementById('book-note-input');
-      const title = (titleInput?.value || '').trim();
-      const minutes = Math.max(1, parseInt(minInput?.value || '0', 10) || 0);
-      const note = (noteInput?.value || '').trim();
-
-      if (!title) {
-        showToast('책 제목을 입력해 주세요!', 'warn');
-        return;
-      }
-      if (!minutes) {
-        showToast('읽은 시간(분)을 입력해 주세요!', 'warn');
-        return;
-      }
-
-      const child = getActiveChild();
-      const dateStr = appState.activeDate;
-      if (!Array.isArray(child.readings)) child.readings = [];
-      if (!Array.isArray(child.library)) child.library = [];
-
-      child.readings.unshift({
-        id: Date.now(),
-        date: dateStr,
-        title,
-        minutes,
-        note
-      });
-
-      const existingBook = child.library.find(b => b.title === title);
-      if (existingBook) {
-        existingBook.readCount = (existingBook.readCount || 1) + 1;
-        existingBook.totalMinutes = (existingBook.totalMinutes || 0) + minutes;
-        existingBook.lastDate = dateStr;
+    function verifyFamilyPasscode() {
+      const input = document.getElementById('lock-passcode-input');
+      const err = document.getElementById('lock-error-msg');
+      const typed = (input?.value || '').trim();
+      const expected = String(appState.familyPasscode || '1234');
+      if (typed === expected) {
+        try {
+          sessionStorage.setItem(SESSION_UNLOCK_KEY, '1');
+        } catch (e) {}
+        hideLockScreen();
+        showToast('🌟 환영해요! 우리 가족 플래너에 입장했어요.', 'success');
       } else {
-        child.library.unshift({
-          title,
-          readCount: 1,
-          totalMinutes: minutes,
-          lastDate: dateStr
-        });
-      }
-
-      child.stars = (child.stars || 0) + 2;
-      if (titleInput) titleInput.value = '';
-      if (minInput) minInput.value = '';
-      if (noteInput) noteInput.value = '';
-
-      saveState();
-      renderAll();
-      showToast('📘 독서 기록 저장 & 서재 등록 완료! (+2⭐)', 'success');
-    }
-
-    function saveDiaryEntry() {
-      const titleInput = document.getElementById('diary-title-input');
-      const contentInput = document.getElementById('diary-content-input');
-      const momInput = document.getElementById('mom-comment-input');
-      const title = (titleInput?.value || '').trim();
-      const content = (contentInput?.value || '').trim();
-      const momComment = (momInput?.value || '').trim();
-
-      if (!title && !content) {
-        showToast('일기 제목이나 내용을 적어주세요!', 'warn');
-        return;
-      }
-
-      const child = getActiveChild();
-      const dateStr = appState.activeDate;
-      if (!Array.isArray(child.diaries)) child.diaries = [];
-
-      child.diaries.unshift({
-        id: Date.now(),
-        date: dateStr,
-        weather: appState.selectedWeather || '☀️ 맑음',
-        mood: appState.selectedMood || '😄 신나요',
-        title: title || `${dateStr}의 일기`,
-        content,
-        momComment
-      });
-
-      child.stars = (child.stars || 0) + 2;
-      if (titleInput) titleInput.value = '';
-      if (contentInput) contentInput.value = '';
-      if (momInput) momInput.value = '';
-
-      saveState();
-      renderAll();
-      showToast('✏️ 일기 저장 완료! (+2⭐)', 'success');
-    }
-
-    function updateVillageTheme() {
-      if (!threeCtx.initialized || !threeCtx.scene) return;
-      const zone = appState.villageZone || 'all';
-      const themes = {
-        all: { bg: 0xdbeafe, ground: 0x86efac },
-        forest: { bg: 0xdcfce7, ground: 0x4ade80 },
-        beach: { bg: 0xe0f2fe, ground: 0xfde68a },
-        space: { bg: 0x1e1b4b, ground: 0x312e81 },
-        candy: { bg: 0xfce7f3, ground: 0xfbcfe8 }
-      };
-      const t = themes[zone] || themes.all;
-      threeCtx.scene.background = new THREE.Color(t.bg);
-      if (threeCtx.groundMesh && threeCtx.groundMesh.material) {
-        threeCtx.groundMesh.material.color.setHex(t.ground);
-      }
-    }
-
-    function initThreeVillage() {
-      const wrap = document.getElementById('village-canvas-wrap');
-      if (!wrap || typeof THREE === 'undefined') return;
-      if (threeCtx.initialized) {
-        const w = wrap.clientWidth || 640;
-        const h = wrap.clientHeight || 400;
-        threeCtx.renderer.setSize(w, h);
-        threeCtx.camera.aspect = w / h;
-        threeCtx.camera.updateProjectionMatrix();
-        return;
-      }
-
-      const width = wrap.clientWidth || 640;
-      const height = wrap.clientHeight || 400;
-
-      const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0xdbeafe);
-
-      const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 120);
-      const renderer = new THREE.WebGLRenderer({ antialias: true });
-      renderer.setSize(width, height);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      wrap.innerHTML = '';
-      wrap.appendChild(renderer.domElement);
-
-      const hemiLight = new THREE.HemisphereLight(0xffffff, 0x94a3b8, 1.05);
-      hemiLight.position.set(0, 20, 0);
-      scene.add(hemiLight);
-
-      const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
-      dirLight.position.set(8, 14, 10);
-      scene.add(dirLight);
-
-      const groundGeo = new THREE.CircleGeometry(11, 36);
-      const groundMat = new THREE.MeshStandardMaterial({ color: 0x86efac, roughness: 0.85 });
-      const groundMesh = new THREE.Mesh(groundGeo, groundMat);
-      groundMesh.rotation.x = -Math.PI / 2;
-      scene.add(groundMesh);
-
-      const creatureGroup = new THREE.Group();
-      scene.add(creatureGroup);
-
-      threeCtx.scene = scene;
-      threeCtx.camera = camera;
-      threeCtx.renderer = renderer;
-      threeCtx.groundMesh = groundMesh;
-      threeCtx.creatureGroup = creatureGroup;
-      threeCtx.raycaster = new THREE.Raycaster();
-      threeCtx.pointer = new THREE.Vector2();
-      threeCtx.initialized = true;
-
-      const updateCam = () => {
-        const sinX = Math.sin(threeCtx.camAngleX);
-        const cosX = Math.cos(threeCtx.camAngleX);
-        camera.position.set(
-          threeCtx.camRadius * sinX * Math.sin(threeCtx.camAngleY),
-          threeCtx.camRadius * cosX,
-          threeCtx.camRadius * sinX * Math.cos(threeCtx.camAngleY)
-        );
-        camera.lookAt(0, 0.9, 0);
-      };
-      updateCam();
-
-      const dom = renderer.domElement;
-      dom.addEventListener('pointerdown', e => {
-        threeCtx.isDragging = true;
-        threeCtx.prevPointerX = e.clientX;
-        threeCtx.prevPointerY = e.clientY;
-        threeCtx.dragDistance = 0;
-      });
-
-      window.addEventListener('pointermove', e => {
-        if (!threeCtx.isDragging) return;
-        const dx = e.clientX - threeCtx.prevPointerX;
-        const dy = e.clientY - threeCtx.prevPointerY;
-        threeCtx.dragDistance += Math.hypot(dx, dy);
-        threeCtx.prevPointerX = e.clientX;
-        threeCtx.prevPointerY = e.clientY;
-        threeCtx.camAngleY -= dx * 0.008;
-        threeCtx.camAngleX = Math.max(0.22, Math.min(1.25, threeCtx.camAngleX - dy * 0.008));
-        updateCam();
-      });
-
-      window.addEventListener('pointerup', e => {
-        const wasClick = threeCtx.isDragging && threeCtx.dragDistance < 7;
-        threeCtx.isDragging = false;
-        if (!wasClick || appState.activeTab !== 'village') return;
-
-        const rect = dom.getBoundingClientRect();
-        threeCtx.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-        threeCtx.pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-        threeCtx.raycaster.setFromCamera(threeCtx.pointer, camera);
-
-        const hits = threeCtx.raycaster.intersectObjects(threeCtx.creatureGroup.children, true);
-        if (hits.length > 0) {
-          let hitObj = hits[0].object;
-          while (hitObj.parent && hitObj.parent !== threeCtx.creatureGroup) {
-            hitObj = hitObj.parent;
-          }
-          const meta = threeCtx.creaturesMeta.find(m => m.mesh === hitObj);
-          if (meta) {
-            const perf = triggerCreaturePerformance(meta);
-            const banner = document.getElementById('village-action-banner');
-            if (banner) {
-              banner.textContent = `💬 ${meta.label}: "${perf.line}" (${perf.actionName}!)`;
-            }
-          }
+        if (err) err.classList.remove('hidden');
+        if (input) {
+          input.value = '';
+          input.focus();
         }
-      });
-
-      window.addEventListener('resize', () => {
-        if (!threeCtx.initialized || appState.activeTab !== 'village') return;
-        const w = wrap.clientWidth || 640;
-        const h = wrap.clientHeight || 400;
-        renderer.setSize(w, h);
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-      });
-
-      let lastTime = performance.now();
-      const animate = now => {
-        threeCtx.animId = requestAnimationFrame(animate);
-        const dt = Math.min(0.05, (now - lastTime) / 1000);
-        lastTime = now;
-
-        threeCtx.creaturesMeta.forEach(meta => {
-          meta.phase += dt * 3.5;
-
-          if (meta.bubbleSprite) {
-            meta.bubbleSprite.quaternion.copy(camera.quaternion);
-            meta.speechTimer -= dt;
-            if (meta.speechTimer <= 0) {
-              meta.mesh.remove(meta.bubbleSprite);
-              if (meta.bubbleSprite.material.map) meta.bubbleSprite.material.map.dispose();
-              meta.bubbleSprite.material.dispose();
-              meta.bubbleSprite = null;
-            }
-          } else {
-            meta.autoTalkCooldown -= dt;
-            if (meta.autoTalkCooldown <= 0) {
-              meta.autoTalkCooldown = 7 + Math.random() * 6;
-              const sp = SPECIES_LIST.find(s => s.id === meta.speciesId) || SPECIES_LIST[0];
-              const pool = sp.lines || ['안녕! 반가워! ✨'];
-              const line = pool[Math.floor(Math.random() * pool.length)];
-              const sprite = createSpeechBubbleSprite(line);
-              meta.mesh.add(sprite);
-              meta.bubbleSprite = sprite;
-              meta.speechTimer = 3.0;
-            }
-          }
-
-          if (meta.actionTimer > 0) {
-            meta.actionTimer -= dt;
-            const p = 1 - Math.max(0, meta.actionTimer / 1.8);
-            if (meta.actionType === 0) {
-              meta.mesh.position.y = Math.abs(Math.sin(p * Math.PI * 2)) * 1.1;
-              meta.mesh.rotation.y += dt * 10;
-            } else if (meta.actionType === 1) {
-              meta.mesh.position.y = Math.abs(Math.sin(meta.phase * 2)) * 0.35;
-              meta.mesh.rotation.z = Math.sin(meta.phase * 2.5) * 0.25;
-            } else if (meta.actionType === 2) {
-              meta.mesh.position.y = Math.sin(p * Math.PI) * 1.25;
-              meta.mesh.rotation.x = p * Math.PI * 2;
-            } else if (meta.actionType === 3) {
-              meta.mesh.position.y = Math.abs(Math.sin(p * Math.PI * 3)) * 0.85;
-            } else {
-              meta.mesh.rotation.y = Math.sin(meta.phase * 3) * 0.55;
-            }
-            if (meta.actionTimer <= 0) {
-              meta.mesh.position.y = 0;
-              meta.mesh.rotation.x = 0;
-              meta.mesh.rotation.z = 0;
-            }
-          } else {
-            const dx = meta.targetX - meta.mesh.position.x;
-            const dz = meta.targetZ - meta.mesh.position.z;
-            const dist = Math.hypot(dx, dz);
-            if (dist < 0.35) {
-              meta.targetX = (Math.random() - 0.5) * 8.5;
-              meta.targetZ = (Math.random() - 0.5) * 8.5;
-            } else {
-              const step = Math.min(dist, meta.speed * dt);
-              meta.mesh.position.x += (dx / dist) * step;
-              meta.mesh.position.z += (dz / dist) * step;
-              meta.mesh.position.y = Math.abs(Math.sin(meta.phase)) * 0.14;
-              const desiredYaw = Math.atan2(dx, dz);
-              meta.mesh.rotation.y = desiredYaw + (meta.isCrab ? Math.PI / 2 : 0);
-            }
-          }
-        });
-
-        renderer.render(scene, camera);
-      };
-      threeCtx.animId = requestAnimationFrame(animate);
+      }
     }
 
+    function lockPlanner() {
+      try {
+        sessionStorage.removeItem(SESSION_UNLOCK_KEY);
+      } catch (e) {}
+      showLockScreen();
+    }
+
+    function openPasscodeModal() {
+      const modal = document.getElementById('passcode-modal');
+      const n1 = document.getElementById('new-passcode-input');
+      const n2 = document.getElementById('confirm-passcode-input');
+      const err = document.getElementById('passcode-change-error');
+      if (n1) n1.value = '';
+      if (n2) n2.value = '';
+      if (err) err.classList.add('hidden');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closePasscodeModal() {
+      const modal = document.getElementById('passcode-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function submitPasscodeChange() {
+      const n1 = (document.getElementById('new-passcode-input')?.value || '').trim();
+      const n2 = (document.getElementById('confirm-passcode-input')?.value || '').trim();
+      const err = document.getElementById('passcode-change-error');
+      const showErr = msg => {
+        if (err) {
+          err.textContent = msg;
+          err.classList.remove('hidden');
+        }
+      };
+      if (!/^\d{4,8}$/.test(n1)) {
+        showErr('비밀번호는 숫자 4~8자리로 입력해 주세요.');
+        return;
+      }
+      if (n1 !== n2) {
+        showErr('비밀번호 확인이 일치하지 않아요.');
+        return;
+      }
+      appState.familyPasscode = n1;
+      appState.passcodeChanged = true;
+      updateLockHintUI();
+      saveState('settings');
+      closePasscodeModal();
+      showToast('🔐 가족 비밀번호가 변경되어 모든 기기에 저장되었어요!', 'success');
+    }
+
+    window.updateLockHintUI = updateLockHintUI;
+
+    // =========================================================================
+    // 3. 단짝, 매일체크, 독서, 일기, 캐릭터 소환 액션
+    // =========================================================================
     function openPartnerModal() {
       const modal = document.getElementById('partner-modal');
       const nameInput = document.getElementById('partner-name-input');
@@ -1658,13 +878,16 @@
       const child = getActiveChild();
       const cfg = CHILD_CONFIGS[appState.activeChild];
       const curPartner = child.partner || cfg.partnerDefault;
+
       if (nameInput) nameInput.value = curPartner.name || cfg.partnerDefault.name;
 
       grid.innerHTML = SPECIES_LIST.map(sp => {
         const selected = curPartner.emoji === sp.emoji;
         return `
           <button type="button" onclick="choosePartnerSpecies('${sp.id}')" class="p-2.5 rounded-2xl border text-center flex flex-col items-center justify-center gap-1 transition ${
-            selected ? 'bg-purple-100 border-purple-500 ring-2 ring-purple-300' : 'bg-slate-50 border-slate-200 hover:bg-purple-50/60'
+            selected
+              ? 'bg-purple-100 border-purple-500 ring-2 ring-purple-300'
+              : 'bg-slate-50 border-slate-200 hover:bg-purple-50/60'
           }">
             <span class="text-2xl sm:text-3xl">${sp.emoji}</span>
             <span class="text-xs sm:text-sm font-extrabold text-slate-800 truncate w-full">${sp.name}</span>
@@ -1691,7 +914,7 @@
       const target = (child.creatures || []).find(c => c.id === creatureId);
       if (!target) return;
       target.favorite = !target.favorite;
-      saveState();
+      saveState('child');
       renderAll();
       if (appState.activeTab === 'village') rebuildVillageCreatures();
       showToast(
@@ -1745,10 +968,11 @@
 
       if (!child.creatures) child.creatures = [];
       const existing = child.creatures.find(c => c.speciesId === sp.id && c.attr === attr && c.trait === trait);
+
       if (existing) {
         existing.level = (existing.level || 1) + 1;
         existing.summonCount = (existing.summonCount || 1) + 1;
-        saveState();
+        saveState('child');
         renderAll();
         rebuildVillageCreatures();
         showToast(`🎉 ${sp.emoji} ${trait} ${attr} ${sp.name}이(가) Lv.${existing.level}(으)로 성장했어요!`, 'success');
@@ -1765,7 +989,7 @@
           summonCount: 1,
           favorite: false
         });
-        saveState();
+        saveState('child');
         renderAll();
         rebuildVillageCreatures();
         showToast(`✨ 새 친구 ${sp.emoji} ${trait} ${attr} ${sp.name} 소환 완료!`, 'success');
@@ -1780,7 +1004,7 @@
           ? 'zone-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white'
           : 'zone-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700';
       });
-      saveState();
+      saveLocalOnlyState();
       updateVillageTheme();
       rebuildVillageCreatures();
       renderAll();
@@ -1791,7 +1015,6 @@
       canvas.width = 768;
       canvas.height = 220;
       const ctx = canvas.getContext('2d');
-
       ctx.fillStyle = 'rgba(255, 255, 255, 0.98)';
       ctx.strokeStyle = '#4f46e5';
       ctx.lineWidth = 10;
@@ -1851,7 +1074,6 @@
       const chosenType = forcedActionType !== null ? forcedActionType : Math.floor(Math.random() * actionNames.length);
       meta.actionType = chosenType;
       meta.actionTimer = 1.8;
-
       return { line, actionName: actionNames[chosenType] };
     }
 
@@ -1883,7 +1105,7 @@
         name: typedName || sp.name
       };
       child.partnerUpdatedAt = Date.now();
-      saveState();
+      saveState('child');
       renderAll();
       openPartnerModal();
       showToast(`${sp.emoji} 단짝 캐릭터를 '${child.partner.name}'(으)로 선택했어요!`, 'success');
@@ -1903,7 +1125,7 @@
         name: nextName
       };
       child.partnerUpdatedAt = Date.now();
-      saveState();
+      saveState('child');
       renderAll();
       closePartnerModal();
       showToast(`💖 단짝 이름이 '${nextName}'(으)로 변경되었어요!`, 'success');
@@ -1918,22 +1140,699 @@
       if (!child.checkTimestamps) child.checkTimestamps = {};
       child.checkTimestamps[key] = Date.now();
       child.stars = Math.max(0, (child.stars || 0) + (nextVal ? 2 : -2));
-      saveState();
+      saveState('child');
       renderAll();
     }
 
     function toggleDailyTask(taskKey) {
       const child = getActiveChild();
       const dateStr = appState.activeDate;
-      if (!child.dailyChecks[dateStr] || typeof child.dailyChecks[dateStr] !== 'object') {
-        child.dailyChecks[dateStr] = {};
-      }
+      if (!child.dailyChecks[dateStr]) child.dailyChecks[dateStr] = {};
       if (!child.checkTimestamps) child.checkTimestamps = {};
       const nextVal = !child.dailyChecks[dateStr][taskKey];
       child.dailyChecks[dateStr][taskKey] = nextVal;
       child.checkTimestamps[`${dateStr}_${taskKey}`] = Date.now();
       child.stars = Math.max(0, (child.stars || 0) + (nextVal ? 1 : -1));
-      saveState();
+      saveState('child');
+      renderAll();
+    }
+
+    function claimExtraReading() {
+      const child = getActiveChild();
+      const dateStr = appState.activeDate;
+      if (!child.checkTimestamps) child.checkTimestamps = {};
+      const curCount = typeof child.extraReadingDates[dateStr] === 'number'
+        ? child.extraReadingDates[dateStr]
+        : (child.extraReadingDates[dateStr] ? 1 : 0);
+      const nextCount = curCount + 1;
+      child.extraReadingDates[dateStr] = nextCount;
+      child.checkTimestamps[`extra_${dateStr}`] = Date.now();
+      child.stars = (child.stars || 0) + 3;
+      saveState('child');
+      renderAll();
+      showToast(`📖 추가 독서 30분 ${nextCount}회차 완료! +3⭐ 적립했어요!`, 'success');
+    }
+
+    function cancelExtraReading() {
+      const child = getActiveChild();
+      const dateStr = appState.activeDate;
+      if (!child.checkTimestamps) child.checkTimestamps = {};
+      const curCount = typeof child.extraReadingDates[dateStr] === 'number'
+        ? child.extraReadingDates[dateStr]
+        : (child.extraReadingDates[dateStr] ? 1 : 0);
+      if (curCount <= 0) {
+        showToast('취소할 추가 독서 적립 내역이 없어요.', 'info');
+        return;
+      }
+      const nextCount = curCount - 1;
+      if (nextCount === 0) {
+        delete child.extraReadingDates[dateStr];
+      } else {
+        child.extraReadingDates[dateStr] = nextCount;
+      }
+      child.checkTimestamps[`extra_${dateStr}`] = Date.now();
+      child.stars = Math.max(0, (child.stars || 0) - 3);
+      saveState('child');
+      renderAll();
+      showToast(`추가 독서 30분 1회 취소했어요. (현재 ${nextCount}회)`, 'info');
+    }
+
+    function addSelfTask() {
+      const input = document.getElementById('self-task-input');
+      const title = (input?.value || '').trim();
+      if (!title) {
+        showToast('스스로 한 일 내용을 입력해 주세요!', 'warn');
+        return;
+      }
+      const child = getActiveChild();
+      const dateStr = appState.activeDate;
+      if (!child.selfTasksByDate) child.selfTasksByDate = {};
+      if (!child.selfTasksByDate[dateStr]) child.selfTasksByDate[dateStr] = [];
+      if (child.selfTasksByDate[dateStr].length >= 7) {
+        showToast('하루 최대 7개까지 추가할 수 있어요!', 'warn');
+        return;
+      }
+      child.selfTasksByDate[dateStr].push({
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        title
+      });
+      child.stars = (child.stars || 0) + 1;
+      if (input) input.value = '';
+      saveState('child');
+      renderAll();
+      showToast(`🌱 '${title}' 추가! +1⭐ 적립했어요!`, 'success');
+    }
+
+    function removeSelfTask(taskId) {
+      const child = getActiveChild();
+      const dateStr = appState.activeDate;
+      const list = (child.selfTasksByDate && child.selfTasksByDate[dateStr]) || [];
+      const idx = list.findIndex(item => item.id === taskId);
+      if (idx === -1) return;
+      list.splice(idx, 1);
+      child.stars = Math.max(0, (child.stars || 0) - 1);
+      saveState('child');
+      renderAll();
+      showToast('스스로 한 일 항목을 삭제했어요.', 'info');
+    }
+
+    function stampPraise() {
+      const child = getActiveChild();
+      const dateStr = appState.activeDate;
+      if (!child.dailyChecks[dateStr]) child.dailyChecks[dateStr] = {};
+      child.dailyChecks[dateStr].praiseCount = (child.dailyChecks[dateStr].praiseCount || 0) + 1;
+      child.stars = (child.stars || 0) + 3;
+      saveState('child');
+      renderAll();
+      showToast('💮 칭찬 도장 쾅! +3⭐ 적립했어요!', 'success');
+    }
+
+    function saveReadingLog() {
+      const titleEl = document.getElementById('book-title-input');
+      const minEl = document.getElementById('book-minutes-input');
+      const noteEl = document.getElementById('book-note-input');
+      const title = (titleEl?.value || '').trim();
+      const minutes = Math.max(1, parseInt(minEl?.value || '30', 10) || 30);
+      const note = (noteEl?.value || '').trim();
+      if (!title) {
+        showToast('책 제목을 입력해 주세요!', 'warn');
+        return;
+      }
+      const child = getActiveChild();
+      const dateStr = appState.activeDate;
+      child.readings.unshift({ id: Date.now(), date: dateStr, title, minutes, note });
+      const existing = child.library.find(b => b.title === title);
+      if (existing) {
+        existing.readCount = (existing.readCount || 1) + 1;
+        existing.totalMinutes = (existing.totalMinutes || 0) + minutes;
+        existing.lastDate = dateStr;
+      } else {
+        child.library.unshift({ title, readCount: 1, totalMinutes: minutes, lastDate: dateStr });
+      }
+      child.stars = (child.stars || 0) + 2;
+      if (titleEl) titleEl.value = '';
+      if (minEl) minEl.value = '';
+      if (noteEl) noteEl.value = '';
+      saveState('child');
+      renderAll();
+      showToast(`📘 '${title}' 독서 기록 저장 & 서재 등록 완료! (+2⭐)`, 'success');
+    }
+
+    function selectWeather(weather) {
+      appState.selectedWeather = weather;
+      document.querySelectorAll('.weather-btn').forEach(btn => {
+        const active = btn.dataset.weather === weather;
+        btn.className = active
+          ? 'weather-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-amber-100 text-amber-900 border border-amber-300'
+          : 'weather-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200';
+      });
+      saveLocalOnlyState();
+    }
+
+    function selectMood(mood) {
+      appState.selectedMood = mood;
+      document.querySelectorAll('.mood-btn').forEach(btn => {
+        const active = btn.dataset.mood === mood;
+        btn.className = active
+          ? 'mood-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-100 text-indigo-900 border border-indigo-300'
+          : 'mood-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 text-slate-700 border border-slate-200';
+      });
+      saveLocalOnlyState();
+    }
+
+    function saveDiaryEntry() {
+      const titleEl = document.getElementById('diary-title-input');
+      const contentEl = document.getElementById('diary-content-input');
+      const momEl = document.getElementById('mom-comment-input');
+      const title = (titleEl?.value || '').trim();
+      const content = (contentEl?.value || '').trim();
+      const momComment = (momEl?.value || '').trim();
+      if (!title && !content) {
+        showToast('일기 제목이나 내용을 적어 주세요!', 'warn');
+        return;
+      }
+      const child = getActiveChild();
+      child.diaries.unshift({
+        id: Date.now(),
+        date: appState.activeDate,
+        weather: appState.selectedWeather || '☀️ 맑음',
+        mood: appState.selectedMood || '😄 신나요',
+        title: title || '오늘의 일기',
+        content,
+        momComment
+      });
+      child.stars = (child.stars || 0) + 2;
+      if (titleEl) titleEl.value = '';
+      if (contentEl) contentEl.value = '';
+      if (momEl) momEl.value = '';
+      saveState('child');
+      renderAll();
+      showToast('✏️ 오늘의 일기를 저장했어요! (+2⭐)', 'success');
+    }
+
+    function triggerHeaderSync() {
+      saveLocalOnlyState();
+      if (typeof window.forceCloudSyncNow === 'function') {
+        window.forceCloudSyncNow();
+        return;
+      }
+      const badge = document.getElementById('sync-status-badge');
+      if (badge) {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        badge.textContent = `🔒 로컬 저장 완료 (${hh}:${mm})`;
+      }
+      showToast('현재 기기에 안전하게 저장되었어요!', 'success');
+    }
+
+    // =========================================================================
+    // 4. 3D 모험 마을 (Three.js) 초기화 및 배경·애니메이션
+    // =========================================================================
+    const threeCtx = {
+      initialized: false,
+      scene: null,
+      camera: null,
+      renderer: null,
+      groundMesh: null,
+      sceneryGroup: null,
+      creatureGroup: null,
+      creaturesMeta: [],
+      yaw: 0.45,
+      pitch: 0.55,
+      distance: 10.5,
+      dragging: false,
+      lastX: 0,
+      lastY: 0,
+      clock: null
+    };
+
+    function buildZoneScenery(zone) {
+      if (!threeCtx.sceneryGroup) return;
+      while (threeCtx.sceneryGroup.children.length > 0) {
+        threeCtx.sceneryGroup.remove(threeCtx.sceneryGroup.children[0]);
+      }
+      const g = threeCtx.sceneryGroup;
+
+      if (zone === 'forest') {
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 });
+        const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.6 });
+        const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.6 });
+        const mushroomCapMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 });
+        const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+
+        for (let i = 0; i < 10; i++) {
+          const ang = (i / 10) * Math.PI * 2 + 0.2;
+          const r = 4.7 + (i % 2) * 0.7;
+          const tree = new THREE.Group();
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 1.1, 8), trunkMat);
+          trunk.position.y = 0.55;
+          tree.add(trunk);
+          const c1 = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.4, 8), leafMat1);
+          c1.position.y = 1.45;
+          tree.add(c1);
+          const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.1, 8), leafMat2);
+          c2.position.y = 2.15;
+          tree.add(c2);
+          tree.position.set(Math.cos(ang) * r, 0, Math.sin(ang) * r);
+          g.add(tree);
+        }
+
+        for (let i = 0; i < 6; i++) {
+          const ang = (i / 6) * Math.PI * 2 + 0.5;
+          const r = 3.4 + (i % 2) * 0.6;
+          const mush = new THREE.Group();
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.32, 8), whiteMat);
+          stem.position.y = 0.16;
+          mush.add(stem);
+          const cap = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10, 0, Math.PI * 2, 0, Math.PI / 2), mushroomCapMat);
+          cap.position.y = 0.3;
+          mush.add(cap);
+          mush.position.set(Math.cos(ang) * r, 0, Math.sin(ang) * r);
+          g.add(mush);
+        }
+      } else if (zone === 'beach') {
+        const waterRing = new THREE.Mesh(
+          new THREE.RingGeometry(6.3, 12.5, 40),
+          new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.25, side: THREE.DoubleSide })
+        );
+        waterRing.rotation.x = -Math.PI / 2;
+        waterRing.position.y = -0.02;
+        g.add(waterRing);
+
+        const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.7 });
+        const palmLeafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.5 });
+
+        for (let i = 0; i < 5; i++) {
+          const ang = (i / 5) * Math.PI * 2 + 0.3;
+          const r = 4.9;
+          const palm = new THREE.Group();
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 2.3, 8), palmTrunkMat);
+          trunk.position.y = 1.1;
+          trunk.rotation.z = 0.16;
+          palm.add(trunk);
+          for (let k = 0; k < 5; k++) {
+            const frond = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.08, 0.34), palmLeafMat);
+            const fa = (k / 5) * Math.PI * 2;
+            frond.position.set(Math.cos(fa) * 0.52 - 0.18, 2.22, Math.sin(fa) * 0.52);
+            frond.rotation.y = -fa;
+            frond.rotation.z = -0.25;
+            palm.add(frond);
+          }
+          palm.position.set(Math.cos(ang) * r, 0, Math.sin(ang) * r);
+          palm.rotation.y = -ang;
+          g.add(palm);
+        }
+
+        const coralColors = [0xf43f5e, 0xf97316, 0xa855f7, 0x06b6d4];
+        for (let i = 0; i < 8; i++) {
+          const ang = (i / 8) * Math.PI * 2 + 0.15;
+          const r = 5.3;
+          const coral = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(0.32, 0),
+            new THREE.MeshStandardMaterial({ color: coralColors[i % coralColors.length], roughness: 0.4 })
+          );
+          coral.position.set(Math.cos(ang) * r, 0.25, Math.sin(ang) * r);
+          g.add(coral);
+        }
+      } else if (zone === 'space') {
+        const starGeo = new THREE.BufferGeometry();
+        const starPositions = [];
+        for (let i = 0; i < 180; i++) {
+          const r = 11 + Math.random() * 14;
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.random() * Math.PI * 0.55;
+          starPositions.push(
+            Math.cos(theta) * Math.sin(phi) * r,
+            Math.cos(phi) * r + 1.5,
+            Math.sin(theta) * Math.sin(phi) * r
+          );
+        }
+        starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
+        const starField = new THREE.Points(
+          starGeo,
+          new THREE.PointsMaterial({ color: 0xfef08a, size: 0.24 })
+        );
+        g.add(starField);
+
+        const planetGroup = new THREE.Group();
+        const planet = new THREE.Mesh(
+          new THREE.SphereGeometry(1.1, 20, 20),
+          new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0x78350f, emissiveIntensity: 0.35 })
+        );
+        planetGroup.add(planet);
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(1.45, 2.1, 32),
+          new THREE.MeshStandardMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+        );
+        ring.rotation.x = 1.15;
+        planetGroup.add(ring);
+        planetGroup.position.set(-6.5, 5.4, -7.2);
+        g.add(planetGroup);
+
+        const crystalColors = [0x38bdf8, 0xc084fc, 0x34d399];
+        for (let i = 0; i < 8; i++) {
+          const ang = (i / 8) * Math.PI * 2;
+          const r = 5.2;
+          const crystal = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.42, 0),
+            new THREE.MeshStandardMaterial({
+              color: crystalColors[i % crystalColors.length],
+              emissive: crystalColors[i % crystalColors.length],
+              emissiveIntensity: 0.35
+            })
+          );
+          crystal.scale.set(0.75, 1.8, 0.75);
+          crystal.position.set(Math.cos(ang) * r, 0.65, Math.sin(ang) * r);
+          g.add(crystal);
+        }
+      } else if (zone === 'candy') {
+        const castleMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.4 });
+        const creamMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
+        const roofMat = new THREE.MeshStandardMaterial({ color: 0xa855f7, roughness: 0.35 });
+
+        for (let i = 0; i < 4; i++) {
+          const ang = (i / 4) * Math.PI * 2 + Math.PI / 4;
+          const r = 5.0;
+          const tower = new THREE.Group();
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.55, 1.9, 14), castleMat);
+          base.position.y = 0.95;
+          tower.add(base);
+          const icing = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.1, 8, 16), creamMat);
+          icing.rotation.x = Math.PI / 2;
+          icing.position.y = 1.88;
+          tower.add(icing);
+          const roof = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.15, 14), roofMat);
+          roof.position.y = 2.45;
+          tower.add(roof);
+          tower.position.set(Math.cos(ang) * r, 0, Math.sin(ang) * r);
+          g.add(tower);
+        }
+
+        const candyColors = [0xf43f5e, 0x38bdf8, 0xfacc15, 0x4ade80];
+        for (let i = 0; i < 8; i++) {
+          const ang = (i / 8) * Math.PI * 2;
+          const r = 4.6;
+          const lolli = new THREE.Group();
+          const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 8), creamMat);
+          stick.position.y = 0.6;
+          lolli.add(stick);
+          const disc = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.38, 0.38, 0.14, 16),
+            new THREE.MeshStandardMaterial({ color: candyColors[i % candyColors.length], roughness: 0.3 })
+          );
+          disc.rotation.x = Math.PI / 2;
+          disc.position.y = 1.32;
+          lolli.add(disc);
+          lolli.position.set(Math.cos(ang) * r, 0, Math.sin(ang) * r);
+          lolli.rotation.y = -ang + Math.PI / 2;
+          g.add(lolli);
+        }
+      } else {
+        const props = [
+          { type: 'tree', ang: 0.4 },
+          { type: 'tree', ang: 1.1 },
+          { type: 'palm', ang: 2.0 },
+          { type: 'palm', ang: 2.7 },
+          { type: 'crystal', ang: 3.6 },
+          { type: 'crystal', ang: 4.3 },
+          { type: 'candy', ang: 5.1 },
+          { type: 'candy', ang: 5.8 }
+        ];
+        props.forEach((p, idx) => {
+          const r = 5.1;
+          const x = Math.cos(p.ang) * r;
+          const z = Math.sin(p.ang) * r;
+          if (p.type === 'tree') {
+            const tree = new THREE.Group();
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.0, 8), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+            trunk.position.y = 0.5;
+            tree.add(trunk);
+            const crown = new THREE.Mesh(new THREE.ConeGeometry(0.78, 1.5, 8), new THREE.MeshStandardMaterial({ color: 0x16a34a }));
+            crown.position.y = 1.5;
+            tree.add(crown);
+            tree.position.set(x, 0, z);
+            g.add(tree);
+          } else if (p.type === 'palm') {
+            const palm = new THREE.Group();
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 1.9, 8), new THREE.MeshStandardMaterial({ color: 0x92400e }));
+            trunk.position.y = 0.95;
+            palm.add(trunk);
+            const top = new THREE.Mesh(new THREE.SphereGeometry(0.65, 10, 8), new THREE.MeshStandardMaterial({ color: 0x22c55e }));
+            top.scale.set(1.4, 0.45, 1.4);
+            top.position.y = 1.9;
+            palm.add(top);
+            palm.position.set(x, 0, z);
+            g.add(palm);
+          } else if (p.type === 'crystal') {
+            const crystal = new THREE.Mesh(
+              new THREE.OctahedronGeometry(0.42, 0),
+              new THREE.MeshStandardMaterial({ color: 0x818cf8, emissive: 0x4f46e5, emissiveIntensity: 0.35 })
+            );
+            crystal.scale.set(0.8, 1.8, 0.8);
+            crystal.position.set(x, 0.65, z);
+            g.add(crystal);
+          } else {
+            const lolli = new THREE.Group();
+            const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 8), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+            stick.position.y = 0.55;
+            lolli.add(stick);
+            const disc = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.36, 0.36, 0.14, 14),
+              new THREE.MeshStandardMaterial({ color: idx % 2 === 0 ? 0xf472b6 : 0xfacc15 })
+            );
+            disc.rotation.x = Math.PI / 2;
+            disc.position.y = 1.25;
+            lolli.add(disc);
+            lolli.position.set(x, 0, z);
+            g.add(lolli);
+          }
+        });
+      }
+    }
+
+    function updateVillageTheme() {
+      if (!threeCtx.initialized || !threeCtx.scene || !threeCtx.groundMesh) return;
+      const zone = appState.villageZone || 'all';
+      const themes = {
+        all: { sky: 0xdbeafe, ground: 0x86efac },
+        forest: { sky: 0xbbf7d0, ground: 0x22c55e },
+        beach: { sky: 0xbae6fd, ground: 0xfde047 },
+        space: { sky: 0x0f172a, ground: 0x312e81 },
+        candy: { sky: 0xfbcfe8, ground: 0xf9a8d4 }
+      };
+      const t = themes[zone] || themes.all;
+      threeCtx.scene.background = new THREE.Color(t.sky);
+      threeCtx.groundMesh.material.color.setHex(t.ground);
+      buildZoneScenery(zone);
+    }
+
+    function initThreeVillage() {
+      const wrap = document.getElementById('village-canvas-wrap');
+      if (!wrap || typeof THREE === 'undefined') return;
+      if (threeCtx.initialized) {
+        const w = wrap.clientWidth || 600;
+        const h = wrap.clientHeight || 360;
+        threeCtx.camera.aspect = w / h;
+        threeCtx.camera.updateProjectionMatrix();
+        threeCtx.renderer.setSize(w, h);
+        return;
+      }
+
+      const w = wrap.clientWidth || 600;
+      const h = wrap.clientHeight || 360;
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xdbeafe);
+      const camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
+      const renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      wrap.innerHTML = '';
+      wrap.appendChild(renderer.domElement);
+
+      const hemi = new THREE.HemisphereLight(0xffffff, 0x94a3b8, 0.95);
+      hemi.position.set(0, 15, 0);
+      scene.add(hemi);
+
+      const dir = new THREE.DirectionalLight(0xffffff, 0.8);
+      dir.position.set(6, 12, 8);
+      scene.add(dir);
+
+      const ground = new THREE.Mesh(
+        new THREE.CylinderGeometry(6.5, 6.8, 0.5, 32),
+        new THREE.MeshStandardMaterial({ color: 0x86efac, roughness: 0.75 })
+      );
+      ground.position.y = -0.25;
+      scene.add(ground);
+
+      const sceneryGroup = new THREE.Group();
+      scene.add(sceneryGroup);
+      const creatureGroup = new THREE.Group();
+      scene.add(creatureGroup);
+
+      threeCtx.scene = scene;
+      threeCtx.camera = camera;
+      threeCtx.renderer = renderer;
+      threeCtx.groundMesh = ground;
+      threeCtx.sceneryGroup = sceneryGroup;
+      threeCtx.creatureGroup = creatureGroup;
+      threeCtx.clock = new THREE.Clock();
+      threeCtx.initialized = true;
+      updateVillageTheme();
+
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      let downX = 0;
+      let downY = 0;
+
+      renderer.domElement.addEventListener('pointerdown', e => {
+        threeCtx.dragging = true;
+        threeCtx.lastX = e.clientX;
+        threeCtx.lastY = e.clientY;
+        downX = e.clientX;
+        downY = e.clientY;
+      });
+
+      window.addEventListener('pointermove', e => {
+        if (!threeCtx.dragging) return;
+        const dx = e.clientX - threeCtx.lastX;
+        const dy = e.clientY - threeCtx.lastY;
+        threeCtx.lastX = e.clientX;
+        threeCtx.lastY = e.clientY;
+        threeCtx.yaw -= dx * 0.008;
+        threeCtx.pitch = Math.max(0.22, Math.min(1.2, threeCtx.pitch + dy * 0.008));
+      });
+
+      window.addEventListener('pointerup', e => {
+        if (!threeCtx.dragging) return;
+        threeCtx.dragging = false;
+        const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
+        if (moved < 6 && threeCtx.creaturesMeta.length > 0) {
+          const rect = renderer.domElement.getBoundingClientRect();
+          pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(pointer, camera);
+          const hits = raycaster.intersectObjects(threeCtx.creatureGroup.children, true);
+          if (hits.length > 0) {
+            let obj = hits[0].object;
+            while (obj.parent && obj.parent !== threeCtx.creatureGroup) {
+              obj = obj.parent;
+            }
+            const meta = threeCtx.creaturesMeta.find(m => m.mesh === obj);
+            if (meta) {
+              const { line, actionName } = triggerCreaturePerformance(meta);
+              const banner = document.getElementById('village-action-banner');
+              if (banner) {
+                banner.textContent = `💬 ${meta.label}: "${line}" (${actionName}!)`;
+              }
+            }
+          }
+        }
+      });
+
+      window.addEventListener('resize', () => {
+        if (!threeCtx.initialized) return;
+        const w2 = wrap.clientWidth || 600;
+        const h2 = wrap.clientHeight || 360;
+        threeCtx.camera.aspect = w2 / h2;
+        threeCtx.camera.updateProjectionMatrix();
+        threeCtx.renderer.setSize(w2, h2);
+      });
+
+      function animateVillage() {
+        requestAnimationFrame(animateVillage);
+        const dt = Math.min(0.05, threeCtx.clock.getDelta());
+        const elapsed = threeCtx.clock.getElapsedTime();
+        const cx = Math.sin(threeCtx.yaw) * Math.cos(threeCtx.pitch) * threeCtx.distance;
+        const cy = Math.sin(threeCtx.pitch) * threeCtx.distance + 1.2;
+        const cz = Math.cos(threeCtx.yaw) * Math.cos(threeCtx.pitch) * threeCtx.distance;
+        camera.position.set(cx, cy, cz);
+        camera.lookAt(0, 0.9, 0);
+
+        threeCtx.creaturesMeta.forEach(meta => {
+          const m = meta.mesh;
+          const dx = meta.targetX - m.position.x;
+          const dz = meta.targetZ - m.position.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist < 0.35) {
+            const ang = Math.random() * Math.PI * 2;
+            const rad = 0.8 + Math.random() * 3.8;
+            meta.targetX = Math.cos(ang) * rad;
+            meta.targetZ = Math.sin(ang) * rad;
+          } else {
+            const step = Math.min(dist, meta.speed * dt);
+            m.position.x += (dx / dist) * step;
+            m.position.z += (dz / dist) * step;
+            const moveAngle = Math.atan2(dx, dz);
+            m.rotation.y = meta.isCrab ? moveAngle + Math.PI / 2 : moveAngle;
+          }
+
+          meta.autoTalkCooldown -= dt;
+          if (meta.autoTalkCooldown <= 0 && meta.speechTimer <= 0) {
+            triggerCreaturePerformance(meta);
+            meta.autoTalkCooldown = 7 + Math.random() * 8;
+          }
+
+          if (meta.speechTimer > 0) {
+            meta.speechTimer -= dt;
+            if (meta.speechTimer <= 0 && meta.bubbleSprite) {
+              m.remove(meta.bubbleSprite);
+              if (meta.bubbleSprite.material.map) meta.bubbleSprite.material.map.dispose();
+              meta.bubbleSprite.material.dispose();
+              meta.bubbleSprite = null;
+            }
+          }
+
+          if (meta.actionTimer > 0) {
+            meta.actionTimer -= dt;
+            const p = Math.max(0, meta.actionTimer / 1.8);
+            const t = 1 - p;
+            m.rotation.x = 0;
+            m.rotation.z = 0;
+            if (meta.actionType === 0) {
+              m.position.y = Math.sin(t * Math.PI) * 1.35;
+              m.rotation.y += dt * 10;
+            } else if (meta.actionType === 1) {
+              m.position.y = Math.abs(Math.sin(t * Math.PI * 4)) * 0.35;
+              m.rotation.z = Math.sin(t * Math.PI * 6) * 0.32;
+            } else if (meta.actionType === 2) {
+              m.position.y = Math.sin(t * Math.PI) * 1.25;
+              m.rotation.x = t * Math.PI * 2;
+            } else if (meta.actionType === 3) {
+              m.position.y = Math.abs(Math.sin(t * Math.PI * 3)) * 0.9;
+            } else {
+              m.position.y = 0.08;
+              m.rotation.z = Math.sin(t * Math.PI * 8) * 0.25;
+            }
+            if (meta.actionTimer <= 0) {
+              m.position.y = 0;
+              m.rotation.x = 0;
+              m.rotation.z = 0;
+            }
+          } else {
+            m.position.y = Math.abs(Math.sin(elapsed * 3.5 + meta.phase)) * 0.12;
+          }
+        });
+
+        renderer.render(scene, camera);
+      }
+      animateVillage();
+    }
+
+    function selectChild(childId) {
+      if (!CHILD_CONFIGS[childId]) return;
+      appState.activeChild = childId;
+      saveLocalOnlyState();
+      renderAll();
+      if (appState.activeTab === 'village') {
+        rebuildVillageCreatures();
+      }
+    }
+
+    function onDateChange(newDate) {
+      if (!newDate) return;
+      appState.activeDate = newDate;
+      saveLocalOnlyState();
       renderAll();
     }
 
@@ -1958,14 +1857,19 @@
           rebuildVillageCreatures();
         }, 40);
       }
-      saveState();
+
+      saveLocalOnlyState();
       renderAll();
     }
 
+    // =========================================================================
+    // 5. 3D 캐릭터 메쉬 빌더
+    // =========================================================================
     function buildCreature3DMesh(creature) {
       const sp = SPECIES_LIST.find(s => s.id === creature.speciesId) || SPECIES_LIST[0];
       const root = new THREE.Group();
       const baseColor = sp.color || 0x6366f1;
+
       const bodyMat = new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.45 });
       const accentMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.4 });
       const softPinkMat = new THREE.MeshStandardMaterial({ color: 0xf9a8d4, roughness: 0.4 });
@@ -2801,7 +2705,10 @@
       }
 
       if ((creature.level || 1) >= 3) {
-        const crown = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.35, 6), new THREE.MeshStandardMaterial({ color: 0xfbbf24 }));
+        const crown = new THREE.Mesh(
+          new THREE.ConeGeometry(0.26, 0.35, 6),
+          new THREE.MeshStandardMaterial({ color: 0xfbbf24 })
+        );
         crown.position.set(0, 2.25, 0.1);
         root.add(crown);
       }
@@ -2819,9 +2726,9 @@
       const child = getActiveChild();
       const zone = appState.villageZone || 'all';
       const allInZone = (child.creatures || []).filter(c => zone === 'all' || c.zone === zone);
-
       const favorites = allInZone.filter(c => c.favorite);
       const others = allInZone.filter(c => !c.favorite);
+
       let stageList = [...favorites];
       const remainSlots = Math.max(0, MAX_STAGE_CREATURES - stageList.length);
       if (others.length <= remainSlots) {
@@ -2866,6 +2773,9 @@
       });
     }
 
+    // =========================================================================
+    // 6. 전체 화면 렌더링 함수
+    // =========================================================================
     function renderAll() {
       const child = getActiveChild();
       const cfg = CHILD_CONFIGS[appState.activeChild];
@@ -2961,11 +2871,13 @@
       const extraBoard = document.getElementById('extra-reading-stamps-board');
       const extraVal = child.extraReadingDates[dateStr];
       const extraCount = typeof extraVal === 'number' ? extraVal : (extraVal ? 1 : 0);
+
       if (extraStatus) {
         extraStatus.textContent = extraCount > 0
           ? `오늘 추가 독서 ${extraCount}번 완료! (총 +${extraCount * 3}⭐ 적립)`
           : '아직 추가 적립 전이에요 (0번 추가)';
       }
+
       if (extraBoard) {
         if (extraCount <= 0) {
           extraBoard.innerHTML = `<p class="text-sm font-bold text-slate-400">+3⭐ 적립 버튼을 누르면 여기에 '30분 추가' 펼쳐진 책 표시가 하나씩 생겨요.</p>`;
@@ -2990,6 +2902,7 @@
       if (selfBadge) {
         selfBadge.textContent = `${selfTasks.length} / 7개`;
       }
+
       const selfListEl = document.getElementById('self-tasks-list');
       if (selfListEl) {
         if (!selfTasks.length) {
@@ -3216,8 +3129,8 @@
 
       const zone = appState.villageZone || 'all';
       const totalAll = (child.creatures || []).length;
-      let filtered = (child.creatures || []).filter(c => zone === 'all' || c.zone === zone);
 
+      let filtered = (child.creatures || []).filter(c => zone === 'all' || c.zone === zone);
       if (dexUiState.onlyFavorites) {
         filtered = filtered.filter(c => !!c.favorite);
       }
@@ -3282,23 +3195,311 @@
       }
     }
 
+    // 앱 초기화
     window.addEventListener('DOMContentLoaded', () => {
+      updateLockHintUI();
+      try {
+        if (sessionStorage.getItem(SESSION_UNLOCK_KEY) === '1') {
+          hideLockScreen();
+        } else {
+          showLockScreen();
+        }
+      } catch (e) {
+        showLockScreen();
+      }
       selectWeather(appState.selectedWeather || '☀️ 맑음');
       selectMood(appState.selectedMood || '😄 신나요');
       switchTab(appState.activeTab || 'planner');
       renderAll();
       restoreFromIndexedDBIfNeeded();
-      window.addEventListener('focus', () => {
-        if (typeof window.pushStateToCloud === 'function') {
-          window.pushStateToCloud(false);
-        }
-      });
-      document.addEventListener('visibilitychange', () => {
-        if (!document.hidden && typeof window.pushStateToCloud === 'function') {
-          window.pushStateToCloud(false);
-        }
-      });
     });
+  </script>
+
+  <!-- 가족 실시간 클라우드 동기화 모듈 (아이별·설정별 독립 저장으로 동시 충돌 방지) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // [가족 실시간 클라우드 연동 설정 완료]
+    // =========================================================================
+    const MANUAL_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDVkOsvKjToA2akU4MI5n21Tq_fMuw5oQg",
+      authDomain: "family-planner-96e22.firebaseapp.com",
+      projectId: "family-planner-96e22",
+      storageBucket: "family-planner-96e22.firebasestorage.app",
+      messagingSenderId: "355829864601",
+      appId: "1:355829864601:web:00be4928c25ccecff60008"
+    };
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'family-growth-planner-shared';
+    const clientSessionId = `dev_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let docRefs = null;
+    const debounceTimers = {};
+    let isApplyingRemote = false;
+
+    function setSyncBadge(text, style = 'ok') {
+      const badge = document.getElementById('sync-status-badge');
+      if (!badge) return;
+      const styles = {
+        ok: 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-50 text-emerald-700 border border-emerald-200',
+        syncing: 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-sky-50 text-sky-700 border border-sky-200',
+        local: 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200'
+      };
+      badge.className = styles[style] || styles.ok;
+      badge.textContent = text;
+    }
+
+    function formatNowHM() {
+      const now = new Date();
+      return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function resolveFirebaseConfig() {
+      if (MANUAL_FIREBASE_CONFIG && MANUAL_FIREBASE_CONFIG.apiKey) {
+        return MANUAL_FIREBASE_CONFIG;
+      }
+      try {
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          return typeof __firebase_config === 'string'
+            ? JSON.parse(__firebase_config)
+            : __firebase_config;
+        }
+      } catch (e) {
+        console.warn('클라우드 설정 파싱 실패:', e);
+      }
+      return null;
+    }
+
+    function buildChildPayload(childId) {
+      const childData = window.appState?.children?.[childId] || {};
+      return {
+        childJson: JSON.stringify(childData),
+        updatedAt: Date.now(),
+        updatedBy: clientSessionId
+      };
+    }
+
+    function buildSettingsPayload() {
+      const state = window.appState || {};
+      return {
+        familyPasscode: String(state.familyPasscode || '1234'),
+        passcodeChanged: !!state.passcodeChanged,
+        updatedAt: Date.now(),
+        updatedBy: clientSessionId
+      };
+    }
+
+    function applyRemoteChild(childId, data) {
+      if (!data) return;
+      isApplyingRemote = true;
+      try {
+        const parsedChild = data.childJson ? JSON.parse(data.childJson) : null;
+        if (parsedChild && window.appState?.children) {
+          window.appState.children[childId] = window.normalizeChildState(childId, parsedChild);
+          window.saveLocalOnlyState();
+          window.renderAll?.();
+          if (window.appState.activeTab === 'village' && window.appState.activeChild === childId) {
+            window.rebuildVillageCreatures?.();
+          }
+        }
+      } catch (e) {
+        console.warn(`${childId} 원격 반영 오류:`, e);
+      } finally {
+        isApplyingRemote = false;
+      }
+    }
+
+    function applyRemoteSettings(data) {
+      if (!data || !window.appState) return;
+      isApplyingRemote = true;
+      try {
+        if (data.familyPasscode) window.appState.familyPasscode = String(data.familyPasscode);
+        if (typeof data.passcodeChanged === 'boolean') window.appState.passcodeChanged = data.passcodeChanged;
+        window.saveLocalOnlyState();
+        window.updateLockHintUI?.();
+      } catch (e) {
+        console.warn('설정 원격 반영 오류:', e);
+      } finally {
+        isApplyingRemote = false;
+      }
+    }
+
+    async function writeChildDoc(childId) {
+      if (!currentUser || !docRefs || isApplyingRemote) return;
+      const ref = docRefs[childId];
+      if (!ref) return;
+      await setDoc(ref, buildChildPayload(childId), { merge: true });
+    }
+
+    async function writeSettingsDoc() {
+      if (!currentUser || !docRefs || isApplyingRemote) return;
+      await setDoc(docRefs.settings, buildSettingsPayload(), { merge: true });
+    }
+
+    async function writeScopeNow(scope = 'child', childId = 'changhyun', showFeedback = false) {
+      if (!currentUser || !docRefs || isApplyingRemote) return;
+      try {
+        setSyncBadge('☁️ 가족 기록 저장 중...', 'syncing');
+        if (scope === 'settings') {
+          await writeSettingsDoc();
+        } else if (scope === 'all') {
+          await Promise.all([
+            writeChildDoc('changhyun'),
+            writeChildDoc('donghyun'),
+            writeSettingsDoc()
+          ]);
+        } else {
+          await writeChildDoc(childId || window.appState?.activeChild || 'changhyun');
+        }
+        setSyncBadge(`☁️ 가족 실시간 연동 중 (${formatNowHM()})`, 'ok');
+        if (showFeedback) {
+          window.showToast?.('☁️ 모든 가족 기기와 최신 기록이 동기화되었어요!', 'success');
+        }
+      } catch (e) {
+        console.warn('클라우드 저장 오류:', e);
+        setSyncBadge('⚠️ 오프라인 (로컬 보호 중)', 'local');
+        if (showFeedback) {
+          window.showToast?.('클라우드 연결이 잠시 불안정해요. 기기에는 안전하게 저장되었어요.', 'warn');
+        }
+      }
+    }
+
+    window.pushCloudState = (scope = 'child', childId = null) => {
+      if (!currentUser || !docRefs || isApplyingRemote) return;
+      const targetChild = childId || window.appState?.activeChild || 'changhyun';
+      const timerKey = scope === 'child' ? `child_${targetChild}` : scope;
+      clearTimeout(debounceTimers[timerKey]);
+      debounceTimers[timerKey] = setTimeout(() => {
+        writeScopeNow(scope, targetChild, false);
+      }, 200);
+    };
+
+    window.forceCloudSyncNow = async () => {
+      if (!currentUser || !docRefs) {
+        window.showToast?.('클라우드 설정을 연결하면 모든 기기에서 실시간 연동돼요!', 'info');
+        return;
+      }
+      await writeScopeNow('all', null, true);
+    };
+
+    async function initCloudSync() {
+      const config = resolveFirebaseConfig();
+      if (!config) {
+        setSyncBadge('🔒 로컬 저장 모드 (설정 필요)', 'local');
+        return;
+      }
+
+      try {
+        setSyncBadge('☁️ 가족 클라우드 연결 중...', 'syncing');
+        const app = initializeApp(config);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        currentUser = auth.currentUser;
+        if (!currentUser) return;
+
+        docRefs = {
+          changhyun: doc(db, 'artifacts', appId, 'public', 'data', 'family_planner', 'child_changhyun'),
+          donghyun: doc(db, 'artifacts', appId, 'public', 'data', 'family_planner', 'child_donghyun'),
+          settings: doc(db, 'artifacts', appId, 'public', 'data', 'family_planner', 'settings'),
+          legacyMaster: doc(db, 'artifacts', appId, 'public', 'data', 'family_planner', 'master')
+        };
+
+        // 최초 접속 시 기존 통합 문서(master)가 있다면 아이별 분리 문서로 안전하게 자동 이관
+        const [chSnap, dhSnap, setSnap] = await Promise.all([
+          getDoc(docRefs.changhyun),
+          getDoc(docRefs.donghyun),
+          getDoc(docRefs.settings)
+        ]);
+
+        if (!chSnap.exists() && !dhSnap.exists() && !setSnap.exists()) {
+          const legacySnap = await getDoc(docRefs.legacyMaster);
+          if (legacySnap.exists()) {
+            const legacy = legacySnap.data();
+            const legacyChildren = legacy.childrenJson ? JSON.parse(legacy.childrenJson) : (legacy.children || null);
+            if (legacyChildren) {
+              if (legacyChildren.changhyun) {
+                window.appState.children.changhyun = window.normalizeChildState('changhyun', legacyChildren.changhyun);
+              }
+              if (legacyChildren.donghyun) {
+                window.appState.children.donghyun = window.normalizeChildState('donghyun', legacyChildren.donghyun);
+              }
+            }
+            if (legacy.familyPasscode) window.appState.familyPasscode = String(legacy.familyPasscode);
+            if (typeof legacy.passcodeChanged === 'boolean') window.appState.passcodeChanged = legacy.passcodeChanged;
+            window.saveLocalOnlyState();
+            window.updateLockHintUI?.();
+            window.renderAll?.();
+          }
+          await Promise.all([
+            writeChildDoc('changhyun'),
+            writeChildDoc('donghyun'),
+            writeSettingsDoc()
+          ]);
+        } else {
+          if (chSnap.exists()) applyRemoteChild('changhyun', chSnap.data());
+          else await writeChildDoc('changhyun');
+
+          if (dhSnap.exists()) applyRemoteChild('donghyun', dhSnap.data());
+          else await writeChildDoc('donghyun');
+
+          if (setSnap.exists()) applyRemoteSettings(setSnap.data());
+          else await writeSettingsDoc();
+        }
+
+        // 아이별·설정별 실시간 개별 감시 (동시 사용 시 충돌 없음)
+        ['changhyun', 'donghyun'].forEach(cid => {
+          onSnapshot(
+            docRefs[cid],
+            snap => {
+              if (!snap.exists()) return;
+              const data = snap.data();
+              if (data.updatedBy === clientSessionId) {
+                setSyncBadge(`☁️ 가족 실시간 연동 중 (${formatNowHM()})`, 'ok');
+                return;
+              }
+              applyRemoteChild(cid, data);
+              setSyncBadge(`☁️ 가족 기록 자동 반영 (${formatNowHM()})`, 'ok');
+            },
+            error => {
+              console.warn(`${cid} 실시간 동기화 오류:`, error);
+              setSyncBadge('⚠️ 동기화 대기 중', 'local');
+            }
+          );
+        });
+
+        onSnapshot(
+          docRefs.settings,
+          snap => {
+            if (!snap.exists()) return;
+            const data = snap.data();
+            if (data.updatedBy === clientSessionId) return;
+            applyRemoteSettings(data);
+          },
+          error => {
+            console.warn('설정 실시간 동기화 오류:', error);
+          }
+        );
+
+        setSyncBadge(`☁️ 가족 실시간 연동 중 (${formatNowHM()})`, 'ok');
+      } catch (e) {
+        console.warn('클라우드 초기화 실패:', e);
+        setSyncBadge('🔒 로컬 저장 모드', 'local');
+      }
+    }
+
+    initCloudSync();
   </script>
 </body>
 </html>

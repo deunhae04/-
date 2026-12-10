@@ -680,8 +680,28 @@
         : DEFAULT_MOM_REQUIRED_DAYS;
 
       const history = Array.isArray(child?.taskHistory) ? child.taskHistory : [];
+      const baseDaily = history.length ? fallbackDaily : cfg.dailyTasks;
+      const allDaily = [...baseDaily];
+      const knownKeys = new Set(allDaily.map(t => t.key));
+
+      // 과거 날짜에 이미 저장된 체크 키가 있으면 화면에서도 확인할 수 있도록 함께 포함
+      const dayRecord = child?.dailyChecks?.[dateStr];
+      if (dayRecord && typeof dayRecord === 'object') {
+        Object.keys(dayRecord).forEach(k => {
+          if (k !== 'praiseCount' && dayRecord[k] && !knownKeys.has(k)) {
+            const matchedDefault = cfg.dailyTasks.find(dt => dt.key === k);
+            allDaily.push({
+              key: k,
+              label: matchedDefault ? matchedDefault.label : k,
+              star: matchedDefault ? matchedDefault.star : 1
+            });
+            knownKeys.add(k);
+          }
+        });
+      }
+
       if (!history.length) {
-        return { dailyTasks: fallbackDaily, momTasks: fallbackMom, momRequiredDays: fallbackDays };
+        return { dailyTasks: allDaily, momTasks: fallbackMom, momRequiredDays: fallbackDays };
       }
 
       const sorted = [...history].sort((a, b) => String(a.effectiveFrom).localeCompare(String(b.effectiveFrom)));
@@ -691,8 +711,21 @@
           matched = entry;
         }
       }
+
+      const matchedDaily = Array.isArray(matched.dailyTasks) && matched.dailyTasks.length
+        ? matched.dailyTasks
+        : allDaily;
+      const mergedDaily = [...matchedDaily];
+      const matchedKeys = new Set(mergedDaily.map(t => t.key));
+      allDaily.forEach(t => {
+        if (!matchedKeys.has(t.key)) {
+          mergedDaily.push(t);
+          matchedKeys.add(t.key);
+        }
+      });
+
       return {
-        dailyTasks: matched.dailyTasks || fallbackDaily,
+        dailyTasks: mergedDaily,
         momTasks: matched.momTasks || fallbackMom,
         momRequiredDays: Array.isArray(matched.momRequiredDays) ? matched.momRequiredDays : fallbackDays
       };
@@ -4364,9 +4397,14 @@
               return;
             }
             if (typeof locVal === 'boolean' || typeof remVal === 'boolean') {
+              // 엄마과제 등 boolean 체크는 한쪽이라도 true인 기록이 있으면 우선 보존하되 최신 타임스탬프 존중
               const locTs = localNorm.checkTimestamps?.[key] || 0;
               const remTs = remoteNorm.checkTimestamps?.[key] || 0;
-              mergedChecks[key] = remTs > locTs ? remVal : locVal;
+              if (locTs > 0 || remTs > 0) {
+                mergedChecks[key] = remTs > locTs ? remVal : locVal;
+              } else {
+                mergedChecks[key] = !!(locVal || remVal);
+              }
               return;
             }
             const locObj = typeof locVal === 'object' && locVal !== null ? locVal : {};
@@ -4379,7 +4417,12 @@
               } else {
                 const locTs = localNorm.checkTimestamps?.[`${key}_${tk}`] || localNorm.checkTimestamps?.[`${key}__updatedAt`] || 0;
                 const remTs = remoteNorm.checkTimestamps?.[`${key}_${tk}`] || remoteNorm.checkTimestamps?.[`${key}__updatedAt`] || 0;
-                mergedDay[tk] = remTs > locTs ? !!remObj[tk] : !!locObj[tk];
+                if (locTs > 0 || remTs > 0) {
+                  mergedDay[tk] = remTs > locTs ? !!remObj[tk] : !!locObj[tk];
+                } else {
+                  // 타임스탬프가 없는 예전 기록은 체크된(true) 항목을 우선 살려 사라지지 않게 보호
+                  mergedDay[tk] = !!(locObj[tk] || remObj[tk]);
+                }
               }
             });
             mergedChecks[key] = mergedDay;
@@ -4411,6 +4454,31 @@
           const locUpdated = Number(localNorm.lastModifiedAt || 0);
           const remUpdated = Number(remoteNorm.lastModifiedAt || data.updatedAt || 0);
           const preferRemoteMeta = remUpdated >= locUpdated;
+
+          // 소환된 캐릭터는 id 또는 (종+속성+성격) 기준으로 합쳐 어느 한쪽 기록도 사라지지 않게 보호
+          const creatureMap = new Map();
+          const getCreatureKey = c => c?.id
+            ? `id:${String(c.id)}`
+            : `spec:${String(c?.speciesId || '')}|${String(c?.attr || '')}|${String(c?.trait || '')}`;
+          const upsertCreature = c => {
+            if (!c) return;
+            const key = getCreatureKey(c);
+            const prev = creatureMap.get(key);
+            if (!prev) {
+              creatureMap.set(key, { ...c });
+              return;
+            }
+            creatureMap.set(key, {
+              ...prev,
+              ...c,
+              level: Math.max(Number(prev.level || 1), Number(c.level || 1)),
+              summonCount: Math.max(Number(prev.summonCount || 1), Number(c.summonCount || 1)),
+              favorite: !!(prev.favorite || c.favorite)
+            });
+          };
+          (localNorm.creatures || []).forEach(upsertCreature);
+          (remoteNorm.creatures || []).forEach(upsertCreature);
+          const mergedCreatures = Array.from(creatureMap.values());
 
           // 일기 목록은 id 기준으로 병합하여 엄마 코멘트(momComment) 수정이 유실되지 않도록 보호
           const diaryMap = new Map();
@@ -4453,7 +4521,7 @@
             readings: (remoteNorm.readings?.length || 0) >= (localNorm.readings?.length || 0) ? remoteNorm.readings : localNorm.readings,
             diaries: mergedDiaries,
             library: (remoteNorm.library?.length || 0) >= (localNorm.library?.length || 0) ? remoteNorm.library : localNorm.library,
-            creatures: (remoteNorm.creatures?.length || 0) >= (localNorm.creatures?.length || 0) ? remoteNorm.creatures : localNorm.creatures,
+            creatures: mergedCreatures,
             lastModifiedAt: Math.max(locUpdated, remUpdated)
           };
 

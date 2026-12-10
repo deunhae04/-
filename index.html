@@ -336,14 +336,35 @@
     <!-- 2. 독서 탭 -->
     <section id="panel-reading" class="hidden space-y-4">
       <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-3">
-        <h2 class="font-display text-lg sm:text-xl font-bold text-slate-800">📚 오늘 읽은 책 기록하기</h2>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <input id="book-title-input" type="text" placeholder="책 제목을 입력하세요" class="sm:col-span-2 px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold" />
-          <input id="book-minutes-input" type="number" min="1" max="600" placeholder="읽은 시간 (분)" class="px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold" />
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="reading-form-heading" class="font-display text-lg sm:text-xl font-bold text-slate-800">📚 오늘 읽은 책 기록하기</h2>
+          <button type="button" id="cancel-reading-edit-btn" onclick="cancelReadingEdit()" class="hidden px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            수정 취소
+          </button>
         </div>
+
+        <!-- 읽는 중인 책 선택 -->
+        <div class="bg-sky-50/70 border border-sky-200/80 rounded-2xl p-3 space-y-1.5">
+          <label for="active-book-select" class="block text-xs sm:text-sm font-extrabold text-sky-900">
+            📖 읽는 중인 책 선택 (고르면 책 제목과 다음 시작 페이지가 자동으로 채워져요!)
+          </label>
+          <select id="active-book-select" onchange="onSelectActiveBook(this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-sky-200 bg-white font-bold text-slate-800">
+            <option value="">+ 새 책 직접 입력하기</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <input id="book-title-input" type="text" placeholder="책 제목을 입력하세요" class="sm:col-span-2 px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold" />
+          <input id="book-start-page-input" type="number" min="1" max="5000" oninput="updateReadingPagesPreview()" placeholder="시작 페이지" class="px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold" />
+          <input id="book-end-page-input" type="number" min="1" max="5000" oninput="updateReadingPagesPreview()" placeholder="끝 페이지" class="px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold" />
+        </div>
+        <p id="reading-pages-summary" class="text-xs sm:text-sm font-extrabold text-sky-700 px-1">
+          읽은 쪽수: 0쪽 · 저장 후 다음 기록 시 다음 페이지가 자동 제안돼요.
+        </p>
+
         <textarea id="book-note-input" rows="7" placeholder="기억에 남는 장면이나 느낀 점을 자유롭게 적어보세요" class="w-full min-h-[210px] px-4 py-3.5 rounded-xl border border-slate-200 resize-y leading-relaxed"></textarea>
         <div class="flex justify-end">
-          <button type="button" onclick="saveReadingLog()" class="px-5 py-2.5 rounded-xl text-sm sm:text-base font-extrabold bg-sky-600 hover:bg-sky-700 text-white shadow transition">
+          <button type="button" id="save-reading-btn" onclick="saveReadingLog()" class="px-5 py-2.5 rounded-xl text-sm sm:text-base font-extrabold bg-sky-600 hover:bg-sky-700 text-white shadow transition">
             📘 독서 기록 저장 & 서재 등록 (+2⭐)
           </button>
         </div>
@@ -357,7 +378,12 @@
     <!-- 3. 일기 탭 -->
     <section id="panel-diary" class="hidden space-y-4">
       <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-3">
-        <h2 class="font-display text-lg sm:text-xl font-bold text-slate-800">✏️ 오늘의 성장 일기</h2>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="diary-form-heading" class="font-display text-lg sm:text-xl font-bold text-slate-800">✏️ 오늘의 성장 일기</h2>
+          <button type="button" id="cancel-diary-edit-btn" onclick="cancelDiaryEdit()" class="hidden px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            수정 취소
+          </button>
+        </div>
         <div class="space-y-2">
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-xs sm:text-sm font-extrabold text-slate-500 mr-1">날씨:</span>
@@ -389,7 +415,7 @@
         <textarea id="diary-content-input" rows="9" placeholder="오늘 가장 즐거웠던 일이나 배운 점을 적어보세요" class="w-full min-h-[260px] px-4 py-3.5 rounded-xl border border-slate-200 resize-y leading-relaxed"></textarea>
         <input id="mom-comment-input" type="text" placeholder="💌 엄마의 한마디 (선택)" class="w-full px-3.5 py-2.5 rounded-xl border border-rose-200 bg-rose-50/40" />
         <div class="flex justify-end">
-          <button type="button" onclick="saveDiaryEntry()" class="px-5 py-2.5 rounded-xl text-sm sm:text-base font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow transition">
+          <button type="button" id="save-diary-btn" onclick="saveDiaryEntry()" class="px-5 py-2.5 rounded-xl text-sm sm:text-base font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow transition">
             ✏️ 일기 저장하기 (+2⭐)
           </button>
         </div>
@@ -795,9 +821,13 @@
 
     // scope: 'child' (현재 선택된 아이만) | 'settings' (가족 비밀번호) | 'all' (전체)
     function saveState(scope = 'child') {
+      const cid = appState.activeChild;
+      if (appState.children?.[cid]) {
+        appState.children[cid].lastModifiedAt = Date.now();
+      }
       saveLocalOnlyState();
       if (typeof window.pushCloudState === 'function') {
-        window.pushCloudState(scope, appState.activeChild);
+        window.pushCloudState(scope, cid);
       }
     }
 
@@ -1563,12 +1593,13 @@
       const dateStr = appState.activeDate;
       if (!child.dailyChecks[dateStr]) child.dailyChecks[dateStr] = {};
       if (!child.checkTimestamps) child.checkTimestamps = {};
-      const { dailyTasks } = getTasksForDate(child, appState.activeChild, dateStr);
-      const taskObj = dailyTasks.find(t => t.key === taskKey);
-      const starReward = taskObj ? (taskObj.star || 1) : 1;
       const nextVal = !child.dailyChecks[dateStr][taskKey];
       child.dailyChecks[dateStr][taskKey] = nextVal;
       child.checkTimestamps[`${dateStr}_${taskKey}`] = Date.now();
+      child.checkTimestamps[`${dateStr}__updatedAt`] = Date.now();
+      const { dailyTasks } = getTasksForDate(child, appState.activeChild, dateStr);
+      const taskObj = dailyTasks.find(t => t.key === taskKey);
+      const starReward = taskObj ? (taskObj.star || 1) : 1;
       child.stars = Math.max(0, (child.stars || 0) + (nextVal ? starReward : -starReward));
       saveState('child');
       renderAll();
@@ -1664,35 +1695,221 @@
       showToast('💮 칭찬 도장 쾅! +3⭐ 적립했어요!', 'success');
     }
 
+    // =========================================================================
+    // 3-1. 독서 기록(페이지 기반·읽는 중인 책 선택·다음 페이지 자동 제안·수정)
+    // =========================================================================
+    let editingReadingId = null;
+
+    function getBookLastPage(child, title) {
+      const cleanTitle = String(title || '').trim();
+      if (!cleanTitle || !child) return 0;
+      const libBook = (child.library || []).find(b => b.title === cleanTitle);
+      if (libBook && Number(libBook.lastPage) > 0) return Number(libBook.lastPage);
+      const matchedLogs = (child.readings || []).filter(r => String(r.title || '').trim() === cleanTitle);
+      let maxEnd = 0;
+      matchedLogs.forEach(r => {
+        const endP = Number(r.endPage || 0);
+        if (endP > maxEnd) maxEnd = endP;
+      });
+      return maxEnd;
+    }
+
+    function recalculateLibraryFromReadings(child) {
+      const map = new Map();
+      // 오래된 기록부터 순서대로 누적 계산
+      const chronological = [...(child.readings || [])].reverse();
+      chronological.forEach(r => {
+        const title = String(r.title || '').trim();
+        if (!title) return;
+        const startP = Math.max(1, parseInt(r.startPage || 1, 10) || 1);
+        const endP = Math.max(startP, parseInt(r.endPage || startP, 10) || startP);
+        const pagesRead = Math.max(1, parseInt(r.pagesRead || (endP - startP + 1), 10) || 1);
+        const prev = map.get(title) || {
+          title,
+          readCount: 0,
+          totalPages: 0,
+          lastPage: 0,
+          lastDate: r.date || ''
+        };
+        prev.readCount += 1;
+        prev.totalPages += pagesRead;
+        if (endP > prev.lastPage) prev.lastPage = endP;
+        if (!prev.lastDate || String(r.date || '') >= String(prev.lastDate)) {
+          prev.lastDate = r.date || prev.lastDate;
+        }
+        map.set(title, prev);
+      });
+      child.library = Array.from(map.values()).sort((a, b) =>
+        String(b.lastDate || '').localeCompare(String(a.lastDate || ''))
+      );
+    }
+
+    function syncReadingBookSelector(child, selectedTitle = '') {
+      const selectEl = document.getElementById('active-book-select');
+      const titleInput = document.getElementById('book-title-input');
+      if (!selectEl) return;
+
+      const books = child.library || [];
+      const currentTitleVal = selectedTitle || (titleInput?.value || '').trim();
+      selectEl.innerHTML = `<option value="">+ 새 책 직접 입력하기</option>` + books.map(b => {
+        const lastP = Number(b.lastPage || 0);
+        const nextP = lastP > 0 ? `${lastP + 1}쪽부터` : '첫 장부터';
+        return `<option value="${escapeHtml(b.title)}" ${b.title === currentTitleVal ? 'selected' : ''}>${escapeHtml(b.title)} (현재 ${lastP}쪽 · ${nextP})</option>`;
+      }).join('');
+    }
+
+    function onSelectActiveBook(bookTitle) {
+      const child = getActiveChild();
+      const titleInput = document.getElementById('book-title-input');
+      const startInput = document.getElementById('book-start-page-input');
+      const endInput = document.getElementById('book-end-page-input');
+      if (!bookTitle) {
+        if (startInput && !editingReadingId) startInput.value = '';
+        if (endInput && !editingReadingId) endInput.value = '';
+        updateReadingPagesPreview();
+        return;
+      }
+      if (titleInput) titleInput.value = bookTitle;
+      const lastPage = getBookLastPage(child, bookTitle);
+      const nextStart = lastPage > 0 ? lastPage + 1 : 1;
+      if (startInput) startInput.value = String(nextStart);
+      if (endInput) endInput.value = '';
+      if (endInput) endInput.focus();
+      updateReadingPagesPreview();
+    }
+
+    function updateReadingPagesPreview() {
+      const summaryEl = document.getElementById('reading-pages-summary');
+      if (!summaryEl) return;
+      const startVal = parseInt(document.getElementById('book-start-page-input')?.value || '', 10);
+      const endVal = parseInt(document.getElementById('book-end-page-input')?.value || '', 10);
+      if (startVal > 0 && endVal >= startVal) {
+        const count = endVal - startVal + 1;
+        summaryEl.textContent = `읽은 쪽수: ${startVal}쪽 ~ ${endVal}쪽 (총 ${count}쪽) · 다음 기록 시 ${endVal + 1}쪽이 자동 제안돼요.`;
+      } else if (startVal > 0) {
+        summaryEl.textContent = `시작 페이지: ${startVal}쪽 · 끝 페이지를 입력해 주세요.`;
+      } else {
+        summaryEl.textContent = `읽은 쪽수: 0쪽 · 읽는 중인 책을 고르면 다음 시작 페이지가 자동으로 채워져요.`;
+      }
+    }
+
+    function startEditReading(readingId) {
+      const child = getActiveChild();
+      const target = (child.readings || []).find(r => String(r.id) === String(readingId));
+      if (!target) return;
+
+      editingReadingId = target.id;
+      const titleEl = document.getElementById('book-title-input');
+      const startEl = document.getElementById('book-start-page-input');
+      const endEl = document.getElementById('book-end-page-input');
+      const noteEl = document.getElementById('book-note-input');
+      const headingEl = document.getElementById('reading-form-heading');
+      const saveBtn = document.getElementById('save-reading-btn');
+      const cancelBtn = document.getElementById('cancel-reading-edit-btn');
+
+      const startP = target.startPage || 1;
+      const endP = target.endPage || (startP + Math.max(0, (target.pagesRead || 1) - 1));
+
+      if (titleEl) titleEl.value = target.title || '';
+      if (startEl) startEl.value = String(startP);
+      if (endEl) endEl.value = String(endP);
+      if (noteEl) noteEl.value = target.note || '';
+      if (headingEl) headingEl.textContent = '✏️ 독서 기록 수정하기';
+      if (saveBtn) saveBtn.textContent = '💾 독서 수정 내용 저장';
+      if (cancelBtn) cancelBtn.classList.remove('hidden');
+
+      syncReadingBookSelector(child, target.title || '');
+      updateReadingPagesPreview();
+      titleEl?.focus();
+    }
+
+    function cancelReadingEdit() {
+      editingReadingId = null;
+      const titleEl = document.getElementById('book-title-input');
+      const startEl = document.getElementById('book-start-page-input');
+      const endEl = document.getElementById('book-end-page-input');
+      const noteEl = document.getElementById('book-note-input');
+      const headingEl = document.getElementById('reading-form-heading');
+      const saveBtn = document.getElementById('save-reading-btn');
+      const cancelBtn = document.getElementById('cancel-reading-edit-btn');
+      const selectEl = document.getElementById('active-book-select');
+
+      if (titleEl) titleEl.value = '';
+      if (startEl) startEl.value = '';
+      if (endEl) endEl.value = '';
+      if (noteEl) noteEl.value = '';
+      if (selectEl) selectEl.value = '';
+      if (headingEl) headingEl.textContent = '📚 오늘 읽은 책 기록하기';
+      if (saveBtn) saveBtn.textContent = '📘 독서 기록 저장 & 서재 등록 (+2⭐)';
+      if (cancelBtn) cancelBtn.classList.add('hidden');
+      updateReadingPagesPreview();
+    }
+
     function saveReadingLog() {
       const titleEl = document.getElementById('book-title-input');
-      const minEl = document.getElementById('book-minutes-input');
+      const startEl = document.getElementById('book-start-page-input');
+      const endEl = document.getElementById('book-end-page-input');
       const noteEl = document.getElementById('book-note-input');
+
       const title = (titleEl?.value || '').trim();
-      const minutes = Math.max(1, parseInt(minEl?.value || '30', 10) || 30);
       const note = (noteEl?.value || '').trim();
       if (!title) {
         showToast('책 제목을 입력해 주세요!', 'warn');
         return;
       }
+
       const child = getActiveChild();
-      const dateStr = appState.activeDate;
-      child.readings.unshift({ id: Date.now(), date: dateStr, title, minutes, note });
-      const existing = child.library.find(b => b.title === title);
-      if (existing) {
-        existing.readCount = (existing.readCount || 1) + 1;
-        existing.totalMinutes = (existing.totalMinutes || 0) + minutes;
-        existing.lastDate = dateStr;
-      } else {
-        child.library.unshift({ title, readCount: 1, totalMinutes: minutes, lastDate: dateStr });
+      const suggestedStart = getBookLastPage(child, title) > 0 ? getBookLastPage(child, title) + 1 : 1;
+      const rawStart = parseInt(startEl?.value || '', 10);
+      const rawEnd = parseInt(endEl?.value || '', 10);
+
+      const startPage = rawStart > 0 ? rawStart : suggestedStart;
+      const endPage = rawEnd > 0 ? Math.max(startPage, rawEnd) : startPage;
+      const pagesRead = Math.max(1, endPage - startPage + 1);
+
+      if (editingReadingId !== null) {
+        const idx = (child.readings || []).findIndex(r => String(r.id) === String(editingReadingId));
+        if (idx !== -1) {
+          child.readings[idx] = {
+            ...child.readings[idx],
+            title,
+            startPage,
+            endPage,
+            pagesRead,
+            note
+          };
+          recalculateLibraryFromReadings(child);
+          cancelReadingEdit();
+          saveState('child');
+          renderAll();
+          showToast(`✏️ '${title}' 독서 기록을 수정했어요!`, 'success');
+          return;
+        }
+        editingReadingId = null;
       }
+
+      const dateStr = appState.activeDate;
+      child.readings.unshift({
+        id: Date.now(),
+        date: dateStr,
+        title,
+        startPage,
+        endPage,
+        pagesRead,
+        note
+      });
+      recalculateLibraryFromReadings(child);
       child.stars = (child.stars || 0) + 2;
-      if (titleEl) titleEl.value = '';
-      if (minEl) minEl.value = '';
+
+      const nextPage = endPage + 1;
+      if (titleEl) titleEl.value = title;
+      if (startEl) startEl.value = String(nextPage);
+      if (endEl) endEl.value = '';
       if (noteEl) noteEl.value = '';
+
       saveState('child');
       renderAll();
-      showToast(`📘 '${title}' 독서 기록 저장 & 서재 등록 완료! (+2⭐)`, 'success');
+      showToast(`📘 '${title}' (${startPage}~${endPage}쪽, ${pagesRead}쪽) 저장 완료! (+2⭐) 다음엔 ${nextPage}쪽부터 이어서 적을 수 있어요!`, 'success');
     }
 
     function selectWeather(weather) {
@@ -1717,6 +1934,53 @@
       saveLocalOnlyState();
     }
 
+    // =========================================================================
+    // 3-2. 일기 작성·수정 및 일기 밑 엄마의 한마디 달기
+    // =========================================================================
+    let editingDiaryId = null;
+
+    function startEditDiary(diaryId) {
+      const child = getActiveChild();
+      const target = (child.diaries || []).find(d => String(d.id) === String(diaryId));
+      if (!target) return;
+
+      editingDiaryId = target.id;
+      if (target.weather) selectWeather(target.weather);
+      if (target.mood) selectMood(target.mood);
+
+      const titleEl = document.getElementById('diary-title-input');
+      const contentEl = document.getElementById('diary-content-input');
+      const momEl = document.getElementById('mom-comment-input');
+      const headingEl = document.getElementById('diary-form-heading');
+      const saveBtn = document.getElementById('save-diary-btn');
+      const cancelBtn = document.getElementById('cancel-diary-edit-btn');
+
+      if (titleEl) titleEl.value = target.title || '';
+      if (contentEl) contentEl.value = target.content || '';
+      if (momEl) momEl.value = target.momComment || '';
+      if (headingEl) headingEl.textContent = '✏️ 작성한 일기 수정하기';
+      if (saveBtn) saveBtn.textContent = '💾 일기 수정 내용 저장';
+      if (cancelBtn) cancelBtn.classList.remove('hidden');
+      titleEl?.focus();
+    }
+
+    function cancelDiaryEdit() {
+      editingDiaryId = null;
+      const titleEl = document.getElementById('diary-title-input');
+      const contentEl = document.getElementById('diary-content-input');
+      const momEl = document.getElementById('mom-comment-input');
+      const headingEl = document.getElementById('diary-form-heading');
+      const saveBtn = document.getElementById('save-diary-btn');
+      const cancelBtn = document.getElementById('cancel-diary-edit-btn');
+
+      if (titleEl) titleEl.value = '';
+      if (contentEl) contentEl.value = '';
+      if (momEl) momEl.value = '';
+      if (headingEl) headingEl.textContent = '✏️ 오늘의 성장 일기';
+      if (saveBtn) saveBtn.textContent = '✏️ 일기 저장하기 (+2⭐)';
+      if (cancelBtn) cancelBtn.classList.add('hidden');
+    }
+
     function saveDiaryEntry() {
       const titleEl = document.getElementById('diary-title-input');
       const contentEl = document.getElementById('diary-content-input');
@@ -1724,11 +1988,34 @@
       const title = (titleEl?.value || '').trim();
       const content = (contentEl?.value || '').trim();
       const momComment = (momEl?.value || '').trim();
+
       if (!title && !content) {
         showToast('일기 제목이나 내용을 적어 주세요!', 'warn');
         return;
       }
+
       const child = getActiveChild();
+
+      if (editingDiaryId !== null) {
+        const idx = (child.diaries || []).findIndex(d => String(d.id) === String(editingDiaryId));
+        if (idx !== -1) {
+          child.diaries[idx] = {
+            ...child.diaries[idx],
+            weather: appState.selectedWeather || child.diaries[idx].weather || '☀️ 맑음',
+            mood: appState.selectedMood || child.diaries[idx].mood || '😄 신나요',
+            title: title || '오늘의 일기',
+            content,
+            momComment
+          };
+          cancelDiaryEdit();
+          saveState('child');
+          renderAll();
+          showToast('✏️ 일기 내용을 수정했어요!', 'success');
+          return;
+        }
+        editingDiaryId = null;
+      }
+
       child.diaries.unshift({
         id: Date.now(),
         date: appState.activeDate,
@@ -1739,12 +2026,28 @@
         momComment
       });
       child.stars = (child.stars || 0) + 2;
+
       if (titleEl) titleEl.value = '';
       if (contentEl) contentEl.value = '';
       if (momEl) momEl.value = '';
+
       saveState('child');
       renderAll();
       showToast('✏️ 오늘의 일기를 저장했어요! (+2⭐)', 'success');
+    }
+
+    function saveMomCommentOnDiary(diaryId) {
+      const inputEl = document.getElementById(`inline-mom-comment-${diaryId}`);
+      if (!inputEl) return;
+      const comment = inputEl.value.trim();
+      const child = getActiveChild();
+      const target = (child.diaries || []).find(d => String(d.id) === String(diaryId));
+      if (!target) return;
+
+      target.momComment = comment;
+      saveState('child');
+      renderAll();
+      showToast(comment ? '💌 엄마의 한마디를 일기 밑에 남겼어요!' : '💌 엄마의 한마디를 지웠어요.', 'success');
     }
 
     function triggerHeaderSync() {
@@ -3216,6 +3519,9 @@
       const cfg = CHILD_CONFIGS[appState.activeChild];
       const dateStr = appState.activeDate;
 
+      syncReadingBookSelector(child);
+      updateReadingPagesPreview();
+
       const dateInput = document.getElementById('planner-date');
       if (dateInput && dateInput.value !== dateStr) {
         dateInput.value = dateStr;
@@ -3400,15 +3706,28 @@
         if (!child.readings.length) {
           readingListEl.innerHTML = `<p class="text-sm text-slate-400 py-4 text-center">아직 저장된 독서 기록이 없어요.</p>`;
         } else {
-          readingListEl.innerHTML = child.readings.slice(0, 15).map(r => `
-            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <p class="text-sm sm:text-base font-extrabold text-slate-800">📘 ${r.title} <span class="text-xs font-bold text-sky-700">(${r.minutes}분)</span></p>
-                ${r.note ? `<p class="text-xs sm:text-sm text-slate-600 mt-1">${r.note}</p>` : ''}
+          readingListEl.innerHTML = child.readings.slice(0, 20).map(r => {
+            const startP = r.startPage || 1;
+            const endP = r.endPage || (startP + Math.max(0, (r.pagesRead || 1) - 1));
+            const pagesCnt = r.pagesRead || Math.max(1, endP - startP + 1);
+            const pageLabel = r.startPage || r.endPage
+              ? `${startP}~${endP}쪽 (${pagesCnt}쪽)`
+              : `${pagesCnt}쪽`;
+            return `
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-start justify-between gap-2">
+                <div class="min-w-0 flex-1">
+                  <p class="text-sm sm:text-base font-extrabold text-slate-800">📘 ${escapeHtml(r.title)} <span class="text-xs sm:text-sm font-bold text-sky-700">(${escapeHtml(pageLabel)})</span></p>
+                  ${r.note ? `<p class="text-xs sm:text-sm text-slate-600 mt-1 whitespace-pre-line">${escapeHtml(r.note)}</p>` : ''}
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="text-xs font-bold text-slate-400">${escapeHtml(r.date || '')}</span>
+                  <button type="button" onclick="startEditReading('${r.id}')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-white hover:bg-sky-50 text-sky-700 border border-sky-200 transition">
+                    ✏️ 수정
+                  </button>
+                </div>
               </div>
-              <span class="text-xs font-bold text-slate-400">${r.date}</span>
-            </div>
-          `).join('');
+            `;
+          }).join('');
         }
       }
 
@@ -3417,15 +3736,31 @@
         if (!child.diaries.length) {
           diaryListEl.innerHTML = `<p class="text-sm text-slate-400 py-4 text-center">아직 작성된 일기가 없어요.</p>`;
         } else {
-          diaryListEl.innerHTML = child.diaries.slice(0, 15).map(d => `
-            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+          diaryListEl.innerHTML = child.diaries.slice(0, 20).map(d => `
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2.5">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="text-xs sm:text-sm font-extrabold text-indigo-700">${d.weather || ''} · ${d.mood || ''}</span>
-                <span class="text-xs font-bold text-slate-400">${d.date}</span>
+                <span class="text-xs sm:text-sm font-extrabold text-indigo-700">${escapeHtml(d.weather || '')} · ${escapeHtml(d.mood || '')}</span>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold text-slate-400">${escapeHtml(d.date || '')}</span>
+                  <button type="button" onclick="startEditDiary('${d.id}')" class="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 transition">
+                    ✏️ 수정
+                  </button>
+                </div>
               </div>
-              <p class="text-sm sm:text-base font-extrabold text-slate-800">${d.title}</p>
-              ${d.content ? `<p class="text-xs sm:text-sm text-slate-600 whitespace-pre-line">${d.content}</p>` : ''}
-              ${d.momComment ? `<p class="text-xs sm:text-sm font-bold text-rose-700 bg-rose-50 px-3 py-1.5 rounded-lg">💌 엄마의 한마디: ${d.momComment}</p>` : ''}
+              <p class="text-sm sm:text-base font-extrabold text-slate-800">${escapeHtml(d.title || '')}</p>
+              ${d.content ? `<p class="text-xs sm:text-sm text-slate-600 whitespace-pre-line">${escapeHtml(d.content)}</p>` : ''}
+              ${d.momComment ? `<p class="text-xs sm:text-sm font-bold text-rose-700 bg-rose-50 px-3 py-2 rounded-xl border border-rose-100">💌 엄마의 한마디: ${escapeHtml(d.momComment)}</p>` : ''}
+
+              <!-- 일기 밑에 엄마의 한마디 달기 -->
+              <div class="pt-2 border-t border-slate-200/80 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <input id="inline-mom-comment-${d.id}" type="text" value="${escapeHtml(d.momComment || '')}"
+                  onkeydown="if(event.key==='Enter'){event.preventDefault();saveMomCommentOnDiary('${d.id}');}"
+                  placeholder="💌 이 일기 밑에 엄마의 한마디 남기기..."
+                  class="flex-1 px-3 py-2 rounded-xl border border-rose-200 bg-white text-sm font-bold text-slate-800 focus:border-rose-400 outline-none" />
+                <button type="button" onclick="saveMomCommentOnDiary('${d.id}')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-rose-500 hover:bg-rose-600 text-white shadow-xs transition shrink-0">
+                  💌 코멘트 저장
+                </button>
+              </div>
             </div>
           `).join('');
         }
@@ -3436,7 +3771,12 @@
       const statsEl = document.getElementById('stats-summary-cards');
       const periodStatsEl = document.getElementById('period-stats-cards');
       const totalBooks = child.library.length;
-      const totalMinutes = child.readings.reduce((acc, r) => acc + (r.minutes || 0), 0);
+      const totalPages = child.readings.reduce((acc, r) => {
+        const startP = r.startPage || 1;
+        const endP = r.endPage || (startP + Math.max(0, (r.pagesRead || 1) - 1));
+        const cnt = r.pagesRead || (r.startPage || r.endPage ? Math.max(1, endP - startP + 1) : 0);
+        return acc + cnt;
+      }, 0);
       const totalDiaries = child.diaries.length;
 
       const [y, m, d] = dateStr.split('-').map(Number);
@@ -3452,17 +3792,25 @@
       const weekEndISO = toISO(weekEnd);
       const monthPrefix = `${y}-${String(m).padStart(2, '0')}`;
 
-      const weeklyMinutes = child.readings
+      const weeklyPages = child.readings
         .filter(r => r.date >= weekStartISO && r.date <= weekEndISO)
-        .reduce((acc, r) => acc + (r.minutes || 0), 0);
+        .reduce((acc, r) => {
+          const startP = r.startPage || 1;
+          const endP = r.endPage || (startP + Math.max(0, (r.pagesRead || 1) - 1));
+          return acc + (r.pagesRead || (r.startPage || r.endPage ? Math.max(1, endP - startP + 1) : 0));
+        }, 0);
       const weeklyDiaries = child.diaries.filter(item => item.date >= weekStartISO && item.date <= weekEndISO).length;
       const weeklyPraise = Object.entries(child.dailyChecks || {})
         .filter(([k]) => k >= weekStartISO && k <= weekEndISO && !k.startsWith('mom_'))
         .reduce((acc, [, v]) => acc + (v?.praiseCount || 0), 0);
 
-      const monthlyMinutes = child.readings
+      const monthlyPages = child.readings
         .filter(r => (r.date || '').startsWith(monthPrefix))
-        .reduce((acc, r) => acc + (r.minutes || 0), 0);
+        .reduce((acc, r) => {
+          const startP = r.startPage || 1;
+          const endP = r.endPage || (startP + Math.max(0, (r.pagesRead || 1) - 1));
+          return acc + (r.pagesRead || (r.startPage || r.endPage ? Math.max(1, endP - startP + 1) : 0));
+        }, 0);
       const monthlyDiaries = child.diaries.filter(item => (item.date || '').startsWith(monthPrefix)).length;
       const monthlyPraise = Object.entries(child.dailyChecks || {})
         .filter(([k]) => k.startsWith(monthPrefix) && !k.startsWith('mom_'))
@@ -3475,8 +3823,8 @@
             <p class="font-display text-2xl sm:text-3xl font-bold text-indigo-700 mt-1">${totalBooks}권</p>
           </div>
           <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
-            <p class="text-xs sm:text-sm font-bold text-slate-500">누적 독서 시간</p>
-            <p class="font-display text-2xl sm:text-3xl font-bold text-sky-700 mt-1">${totalMinutes}분</p>
+            <p class="text-xs sm:text-sm font-bold text-slate-500">누적 읽은 페이지</p>
+            <p class="font-display text-2xl sm:text-3xl font-bold text-sky-700 mt-1">${totalPages}쪽</p>
           </div>
           <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
             <p class="text-xs sm:text-sm font-bold text-slate-500">작성한 일기</p>
@@ -3489,11 +3837,11 @@
         periodStatsEl.innerHTML = `
           <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 space-y-2">
             <h3 class="text-base sm:text-lg font-extrabold text-indigo-900">📅 주간 통계 (${weekStartISO.slice(5)} ~ ${weekEndISO.slice(5)})</h3>
-            <p class="text-sm sm:text-base font-bold text-slate-700">독서 시간: <span class="text-sky-700">${weeklyMinutes}분</span> · 일기: <span class="text-emerald-700">${weeklyDiaries}편</span> · 칭찬 도장: <span class="text-rose-600">${weeklyPraise}개</span></p>
+            <p class="text-sm sm:text-base font-bold text-slate-700">읽은 페이지: <span class="text-sky-700">${weeklyPages}쪽</span> · 일기: <span class="text-emerald-700">${weeklyDiaries}편</span> · 칭찬 도장: <span class="text-rose-600">${weeklyPraise}개</span></p>
           </div>
           <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 space-y-2">
             <h3 class="text-base sm:text-lg font-extrabold text-indigo-900">🗓️ 월간 통계 (${y}년 ${m}월)</h3>
-            <p class="text-sm sm:text-base font-bold text-slate-700">독서 시간: <span class="text-sky-700">${monthlyMinutes}분</span> · 일기: <span class="text-emerald-700">${monthlyDiaries}편</span> · 칭찬 도장: <span class="text-rose-600">${monthlyPraise}개</span></p>
+            <p class="text-sm sm:text-base font-bold text-slate-700">읽은 페이지: <span class="text-sky-700">${monthlyPages}쪽</span> · 일기: <span class="text-emerald-700">${monthlyDiaries}편</span> · 칭찬 도장: <span class="text-rose-600">${monthlyPraise}개</span></p>
           </div>
         `;
       }
@@ -3505,9 +3853,9 @@
         } else {
           libEl.innerHTML = child.library.map(b => `
             <div class="p-3.5 rounded-xl bg-indigo-50/50 border border-indigo-100">
-              <p class="text-sm sm:text-base font-extrabold text-slate-800">📖 ${b.title}</p>
-              <p class="text-xs sm:text-sm text-slate-600 mt-1">읽은 횟수: ${b.readCount}회 · 총 ${b.totalMinutes}분</p>
-              <p class="text-xs text-slate-400 mt-0.5">최근: ${b.lastDate || dateStr}</p>
+              <p class="text-sm sm:text-base font-extrabold text-slate-800">📖 ${escapeHtml(b.title)}</p>
+              <p class="text-xs sm:text-sm text-slate-600 mt-1">읽은 횟수: ${b.readCount || 1}회 · 누적 ${b.totalPages || 0}쪽${b.lastPage ? ` (현재 ${b.lastPage}쪽)` : ''}</p>
+              <p class="text-xs text-slate-400 mt-0.5">최근: ${escapeHtml(b.lastDate || dateStr)}</p>
             </div>
           `).join('');
         }
@@ -3779,7 +4127,93 @@
       try {
         const parsedChild = data.childJson ? JSON.parse(data.childJson) : null;
         if (parsedChild && window.appState?.children) {
-          window.appState.children[childId] = window.normalizeChildState(childId, parsedChild);
+          const remoteNorm = window.normalizeChildState(childId, parsedChild);
+          const localNorm = window.normalizeChildState(childId, window.appState.children[childId]);
+
+          // 날짜별 체크 내역을 최신 타임스탬프 기준으로 병합하여 체크 누락 방지
+          const mergedChecks = { ...(localNorm.dailyChecks || {}) };
+          const allDates = new Set([
+            ...Object.keys(localNorm.dailyChecks || {}),
+            ...Object.keys(remoteNorm.dailyChecks || {})
+          ]);
+
+          allDates.forEach(key => {
+            const locVal = localNorm.dailyChecks?.[key];
+            const remVal = remoteNorm.dailyChecks?.[key];
+            if (remVal === undefined) {
+              mergedChecks[key] = locVal;
+              return;
+            }
+            if (locVal === undefined) {
+              mergedChecks[key] = remVal;
+              return;
+            }
+            // mom_날짜_과목 형태 (boolean)
+            if (typeof locVal === 'boolean' || typeof remVal === 'boolean') {
+              const locTs = localNorm.checkTimestamps?.[key] || 0;
+              const remTs = remoteNorm.checkTimestamps?.[key] || 0;
+              mergedChecks[key] = remTs > locTs ? remVal : locVal;
+              return;
+            }
+            // 날짜별 객체 (dailyTasks + praiseCount)
+            const locObj = typeof locVal === 'object' && locVal !== null ? locVal : {};
+            const remObj = typeof remVal === 'object' && remVal !== null ? remVal : {};
+            const mergedDay = { ...locObj, ...remObj };
+            const taskKeys = new Set([...Object.keys(locObj), ...Object.keys(remObj)]);
+            taskKeys.forEach(tk => {
+              if (tk === 'praiseCount') {
+                mergedDay.praiseCount = Math.max(Number(locObj.praiseCount || 0), Number(remObj.praiseCount || 0));
+              } else {
+                const locTs = localNorm.checkTimestamps?.[`${key}_${tk}`] || localNorm.checkTimestamps?.[`${key}__updatedAt`] || 0;
+                const remTs = remoteNorm.checkTimestamps?.[`${key}_${tk}`] || remoteNorm.checkTimestamps?.[`${key}__updatedAt`] || 0;
+                mergedDay[tk] = remTs > locTs ? !!remObj[tk] : !!locObj[tk];
+              }
+            });
+            mergedChecks[key] = mergedDay;
+          });
+
+          const mergedTimestamps = {
+            ...(localNorm.checkTimestamps || {}),
+            ...(remoteNorm.checkTimestamps || {})
+          };
+          Object.keys(mergedTimestamps).forEach(k => {
+            mergedTimestamps[k] = Math.max(
+              Number(localNorm.checkTimestamps?.[k] || 0),
+              Number(remoteNorm.checkTimestamps?.[k] || 0)
+            );
+          });
+
+          // 추가 독서 횟수는 더 큰 값(취소 시 타임스탬프 비교) 유지
+          const mergedExtra = { ...(localNorm.extraReadingDates || {}) };
+          new Set([
+            ...Object.keys(localNorm.extraReadingDates || {}),
+            ...Object.keys(remoteNorm.extraReadingDates || {})
+          ]).forEach(dKey => {
+            const lCnt = typeof localNorm.extraReadingDates?.[dKey] === 'number' ? localNorm.extraReadingDates[dKey] : (localNorm.extraReadingDates?.[dKey] ? 1 : 0);
+            const rCnt = typeof remoteNorm.extraReadingDates?.[dKey] === 'number' ? remoteNorm.extraReadingDates[dKey] : (remoteNorm.extraReadingDates?.[dKey] ? 1 : 0);
+            const lTs = localNorm.checkTimestamps?.[`extra_${dKey}`] || 0;
+            const rTs = remoteNorm.checkTimestamps?.[`extra_${dKey}`] || 0;
+            mergedExtra[dKey] = rTs > lTs ? rCnt : Math.max(lCnt, rCnt);
+          });
+
+          const locUpdated = Number(localNorm.lastModifiedAt || 0);
+          const remUpdated = Number(remoteNorm.lastModifiedAt || data.updatedAt || 0);
+          const preferRemoteMeta = remUpdated >= locUpdated;
+
+          const mergedChild = {
+            ...(preferRemoteMeta ? remoteNorm : localNorm),
+            stars: remUpdated > locUpdated ? remoteNorm.stars : Math.max(Number(localNorm.stars || 0), Number(remoteNorm.stars || 0)),
+            dailyChecks: mergedChecks,
+            checkTimestamps: mergedTimestamps,
+            extraReadingDates: mergedExtra,
+            readings: (remoteNorm.readings?.length || 0) >= (localNorm.readings?.length || 0) ? remoteNorm.readings : localNorm.readings,
+            diaries: (remoteNorm.diaries?.length || 0) >= (localNorm.diaries?.length || 0) ? remoteNorm.diaries : localNorm.diaries,
+            library: (remoteNorm.library?.length || 0) >= (localNorm.library?.length || 0) ? remoteNorm.library : localNorm.library,
+            creatures: (remoteNorm.creatures?.length || 0) >= (localNorm.creatures?.length || 0) ? remoteNorm.creatures : localNorm.creatures,
+            lastModifiedAt: Math.max(locUpdated, remUpdated)
+          };
+
+          window.appState.children[childId] = mergedChild;
           window.saveLocalOnlyState();
           window.renderAll?.();
           if (window.appState.activeTab === 'village' && window.appState.activeChild === childId) {
@@ -3833,7 +4267,17 @@
             writeSettingsDoc()
           ]);
         } else {
-          await writeChildDoc(childId || window.appState?.activeChild || 'changhyun');
+          const locUpdated = Number(window.appState?.children?.[childId]?.lastModifiedAt || 0);
+          const remUpdated = Number(snapData?.updatedAt || 0);
+          if (chSnap.exists()) {
+            applyRemoteChild(childId, snapData);
+            // 내 기기에 더 최신 변경이 있었으면 클라우드에도 바로 올려서 동기화
+            if (locUpdated > remUpdated) {
+              await writeChildDoc(childId);
+            }
+          } else {
+            await writeChildDoc(childId);
+          }
         }
         setSyncBadge(`☁️ 가족 실시간 연동 중 (${formatNowHM()})`, 'ok');
         if (showFeedback) {

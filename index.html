@@ -115,32 +115,84 @@
     </div>
   </div>
 
+  <!-- 과제 설정 모달 (아이별 매일 약속 / 요일별 엄마과제 편집) -->
+  <div id="task-settings-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-xl border border-indigo-100 space-y-5">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 class="font-display text-xl sm:text-2xl font-extrabold text-slate-900">⚙️ 과제 설정</h3>
+          <p class="text-xs sm:text-sm font-bold text-slate-500 mt-0.5">아이별로 매일 약속과 엄마과제를 언제든 바꿀 수 있어요. (과거 날짜 기록은 그대로 보존돼요!)</p>
+        </div>
+        <button type="button" onclick="closeTaskSettingsModal()" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-extrabold transition">✕</button>
+      </div>
+
+      <!-- 설정 대상 아이 선택 -->
+      <div class="flex items-center gap-2 bg-slate-50 p-2 rounded-2xl border border-slate-200">
+        <button type="button" id="task-setting-child-changhyun" onclick="switchTaskSettingsChild('changhyun')" class="flex-1 py-2 rounded-xl text-sm sm:text-base font-extrabold bg-indigo-600 text-white shadow-sm transition">👦 이창현 과제</button>
+        <button type="button" id="task-setting-child-donghyun" onclick="switchTaskSettingsChild('donghyun')" class="flex-1 py-2 rounded-xl text-sm sm:text-base font-extrabold bg-white text-slate-700 hover:bg-slate-100 transition">🧒 이동현 과제</button>
+      </div>
+
+      <!-- 매일 해야 할 약속 편집 -->
+      <div class="space-y-2.5 bg-indigo-50/50 p-4 rounded-2xl border border-indigo-100">
+        <div class="flex items-center justify-between gap-2">
+          <h4 class="text-base font-extrabold text-indigo-950">📌 매일 해야 할 약속</h4>
+          <button type="button" onclick="addTaskSettingRow('daily')" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white transition">+ 항목 추가</button>
+        </div>
+        <div id="task-settings-daily-rows" class="space-y-2"></div>
+      </div>
+
+      <!-- 요일별 엄마과제 편집 -->
+      <div class="space-y-3 bg-purple-50/50 p-4 rounded-2xl border border-purple-100">
+        <div class="flex items-center justify-between gap-2">
+          <h4 class="text-base font-extrabold text-purple-950">🗓️ 요일별 엄마과제</h4>
+          <button type="button" onclick="addTaskSettingRow('mom')" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-purple-600 hover:bg-purple-700 text-white transition">+ 항목 추가</button>
+        </div>
+        <div id="task-settings-mom-rows" class="space-y-2"></div>
+        <div class="pt-1 space-y-1.5">
+          <p class="text-xs sm:text-sm font-extrabold text-purple-900">필수 요일 선택 (나머지 요일은 보너스 요일로 표시돼요)</p>
+          <div id="task-settings-days-wrap" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <button type="button" onclick="resetTaskSettingsToDefault()" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition">↺ 기본값 복원</button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeTaskSettingsModal()" class="px-4 py-2.5 rounded-xl text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">취소</button>
+          <button type="button" onclick="saveTaskSettings()" class="px-5 py-2.5 rounded-xl text-sm font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">💾 설정 저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
     <!-- 상단 헤더 -->
-    <header class="bg-white/95 backdrop-blur rounded-2xl shadow-sm border border-indigo-100 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 class="font-display text-2xl sm:text-3xl font-bold text-indigo-950 tracking-tight">
+    <header class="bg-white/95 backdrop-blur rounded-2xl shadow-sm border border-indigo-100 px-4 py-3.5 sm:px-5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
+      <div class="shrink-0">
+        <h1 class="font-display text-xl sm:text-2xl font-bold text-indigo-950 tracking-tight whitespace-nowrap">
           🌟 우리 가족 학습 성장 플래너
         </h1>
       </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <span id="sync-status-badge" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-sky-50 text-sky-700 border border-sky-200">
-          ☁️ 가족 실시간 연동 준비 중...
+      <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
+        <span id="sync-status-badge" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200 whitespace-nowrap">
+          ☁️ 연동 준비 중...
         </span>
-        <button type="button" onclick="triggerHeaderSync()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">
-          ☁️ 지금 동기화
+        <button type="button" onclick="triggerHeaderSync()" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition whitespace-nowrap">
+          ☁️ 동기화
         </button>
-        <button type="button" onclick="openPasscodeModal()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 transition">
-          🔐 비번 변경
+        <button type="button" onclick="openTaskSettingsModal()" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition whitespace-nowrap">
+          ⚙️ 과제설정
         </button>
-        <button type="button" onclick="lockPlanner()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">
+        <button type="button" onclick="openPasscodeModal()" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 transition whitespace-nowrap">
+          🔐 비번변경
+        </button>
+        <button type="button" onclick="lockPlanner()" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition whitespace-nowrap">
           🔒 잠금
         </button>
-        <button type="button" onclick="exportBackupFile()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">
-          💾 백업 저장
+        <button type="button" onclick="exportBackupFile()" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition whitespace-nowrap">
+          💾 백업
         </button>
-        <button type="button" onclick="document.getElementById('backup-file-input').click()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">
-          📂 백업 복원
+        <button type="button" onclick="document.getElementById('backup-file-input').click()" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition whitespace-nowrap">
+          📂 복원
         </button>
         <input type="file" id="backup-file-input" accept=".json,application/json" onchange="importBackupFile(event)" class="hidden" />
       </div>
@@ -201,6 +253,14 @@
 
     <!-- 1. 매일체크 탭 -->
     <main id="panel-planner" class="space-y-4">
+      <!-- 과거/다른 날짜 조회 배너 -->
+      <div id="past-date-banner" class="hidden bg-amber-50/95 border border-amber-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <span id="past-date-banner-text" class="text-sm sm:text-base font-extrabold text-amber-900"></span>
+        <button type="button" onclick="onDateChange(getTodayISO())" class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-500 hover:bg-amber-600 text-white shadow-sm transition">
+          📅 오늘로 돌아가기
+        </button>
+      </div>
+
       <div class="grid grid-cols-2 gap-2.5 sm:gap-5 items-stretch">
         <!-- 매일 해야 할 약속 -->
         <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200/80 p-3 sm:p-5 flex flex-col justify-between space-y-2.5 sm:space-y-3 min-w-0">
@@ -353,9 +413,16 @@
     <!-- 5. 성장달력 탭 -->
     <section id="panel-calendar" class="hidden space-y-4">
       <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="font-display text-lg sm:text-xl font-bold text-slate-800">🗓️ 월간 성장 달력</h2>
-          <span id="calendar-month-label" class="text-sm sm:text-base font-extrabold text-indigo-700"></span>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-display text-lg sm:text-xl font-bold text-slate-800">🗓️ 월간 성장 달력</h2>
+            <p class="text-xs sm:text-sm font-bold text-slate-500 mt-0.5">날짜를 누르면 그날의 매일체크 기록으로 바로 돌아가요!</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="changeCalendarMonth(-1)" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">◀ 이전달</button>
+            <span id="calendar-month-label" class="text-sm sm:text-base font-extrabold text-indigo-700 min-w-[92px] text-center"></span>
+            <button type="button" onclick="changeCalendarMonth(1)" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">다음달 ▶</button>
+          </div>
         </div>
         <div class="grid grid-cols-7 gap-1.5 text-center text-xs sm:text-sm font-extrabold text-slate-500">
           <span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span>
@@ -446,12 +513,35 @@
         name: '이동현',
         partnerDefault: { name: '구름이', emoji: '🐉', level: 1 },
         dailyTasks: [
-          { key: 'reading30', label: '김국희과제', star: 1 },
-          { key: 'planning', label: 'eie과제', star: 1 },
+          { key: 'reading30', label: '김국희 과제', star: 1 },
+          { key: 'planning', label: '비비드 과제', star: 1 },
           { key: 'reflection', label: '30분 책 읽기', star: 1 }
         ]
       }
     };
+
+    const DEFAULT_MOM_TASKS = [
+      { key: '엄마국어', label: '엄마국어', star: 2 },
+      { key: '엄마수학', label: '엄마수학', star: 2 }
+    ];
+    const DEFAULT_MOM_REQUIRED_DAYS = [0, 2, 4];
+
+    function cloneTaskList(list) {
+      return (Array.isArray(list) ? list : []).map(item => ({
+        key: String(item.key || ''),
+        label: String(item.label || ''),
+        star: Math.max(1, parseInt(item.star, 10) || 1)
+      }));
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
 
     function getTodayISO() {
       const now = new Date();
@@ -463,9 +553,22 @@
 
     function createInitialChildState(childId) {
       const cfg = CHILD_CONFIGS[childId];
+      const defaultDaily = cloneTaskList(cfg.dailyTasks);
+      const defaultMom = cloneTaskList(DEFAULT_MOM_TASKS);
       return {
         stars: 0,
         partner: { ...cfg.partnerDefault },
+        customDailyTasks: defaultDaily,
+        customMomTasks: defaultMom,
+        momRequiredDays: [...DEFAULT_MOM_REQUIRED_DAYS],
+        taskHistory: [
+          {
+            effectiveFrom: '2000-01-01',
+            dailyTasks: cloneTaskList(defaultDaily),
+            momTasks: cloneTaskList(defaultMom),
+            momRequiredDays: [...DEFAULT_MOM_REQUIRED_DAYS]
+          }
+        ],
         dailyChecks: {},
         checkTimestamps: {},
         momSubjectOverrides: {},
@@ -481,10 +584,41 @@
     function normalizeChildState(childId, incoming) {
       const base = createInitialChildState(childId);
       const src = incoming || {};
+      const customDailyTasks = Array.isArray(src.customDailyTasks) && src.customDailyTasks.length > 0
+        ? cloneTaskList(src.customDailyTasks)
+        : base.customDailyTasks;
+      const customMomTasks = Array.isArray(src.customMomTasks) && src.customMomTasks.length > 0
+        ? cloneTaskList(src.customMomTasks)
+        : base.customMomTasks;
+      const momRequiredDays = Array.isArray(src.momRequiredDays)
+        ? src.momRequiredDays.map(Number).filter(n => n >= 0 && n <= 6)
+        : base.momRequiredDays;
+      const taskHistory = Array.isArray(src.taskHistory) && src.taskHistory.length > 0
+        ? src.taskHistory.map(entry => ({
+            effectiveFrom: String(entry.effectiveFrom || '2000-01-01'),
+            dailyTasks: cloneTaskList(entry.dailyTasks && entry.dailyTasks.length ? entry.dailyTasks : customDailyTasks),
+            momTasks: cloneTaskList(entry.momTasks && entry.momTasks.length ? entry.momTasks : customMomTasks),
+            momRequiredDays: Array.isArray(entry.momRequiredDays)
+              ? entry.momRequiredDays.map(Number).filter(n => n >= 0 && n <= 6)
+              : [...momRequiredDays]
+          }))
+        : [
+            {
+              effectiveFrom: '2000-01-01',
+              dailyTasks: cloneTaskList(customDailyTasks),
+              momTasks: cloneTaskList(customMomTasks),
+              momRequiredDays: [...momRequiredDays]
+            }
+          ];
+
       return {
         ...base,
         ...src,
         partner: { ...base.partner, ...(src.partner || {}) },
+        customDailyTasks,
+        customMomTasks,
+        momRequiredDays,
+        taskHistory,
         dailyChecks: { ...base.dailyChecks, ...(src.dailyChecks || {}) },
         checkTimestamps: { ...base.checkTimestamps, ...(src.checkTimestamps || {}) },
         momSubjectOverrides: { ...base.momSubjectOverrides, ...(src.momSubjectOverrides || {}) },
@@ -494,6 +628,38 @@
         diaries: Array.isArray(src.diaries) ? src.diaries : [],
         library: Array.isArray(src.library) ? src.library : [],
         creatures: Array.isArray(src.creatures) ? src.creatures : []
+      };
+    }
+
+    // 선택한 날짜 기준으로 당시 유효했던 과제 목록을 반환 (과거 날짜 기록 보존)
+    function getTasksForDate(child, childId, dateStr) {
+      const cfg = CHILD_CONFIGS[childId] || CHILD_CONFIGS.changhyun;
+      const fallbackDaily = Array.isArray(child?.customDailyTasks) && child.customDailyTasks.length
+        ? child.customDailyTasks
+        : cfg.dailyTasks;
+      const fallbackMom = Array.isArray(child?.customMomTasks) && child.customMomTasks.length
+        ? child.customMomTasks
+        : DEFAULT_MOM_TASKS;
+      const fallbackDays = Array.isArray(child?.momRequiredDays)
+        ? child.momRequiredDays
+        : DEFAULT_MOM_REQUIRED_DAYS;
+
+      const history = Array.isArray(child?.taskHistory) ? child.taskHistory : [];
+      if (!history.length) {
+        return { dailyTasks: fallbackDaily, momTasks: fallbackMom, momRequiredDays: fallbackDays };
+      }
+
+      const sorted = [...history].sort((a, b) => String(a.effectiveFrom).localeCompare(String(b.effectiveFrom)));
+      let matched = sorted[0];
+      for (const entry of sorted) {
+        if (String(entry.effectiveFrom) <= String(dateStr)) {
+          matched = entry;
+        }
+      }
+      return {
+        dailyTasks: matched.dailyTasks || fallbackDaily,
+        momTasks: matched.momTasks || fallbackMom,
+        momRequiredDays: Array.isArray(matched.momRequiredDays) ? matched.momRequiredDays : fallbackDays
       };
     }
 
@@ -867,6 +1033,251 @@
     window.updateLockHintUI = updateLockHintUI;
 
     // =========================================================================
+    // 2-1. 과제 설정 모달 로직 (아이별 맞춤 설정 + 과거 기록 자동 보존)
+    // =========================================================================
+    const taskSettingsDraft = {
+      childId: 'changhyun',
+      dailyTasks: [],
+      momTasks: [],
+      momRequiredDays: [0, 2, 4]
+    };
+
+    function openTaskSettingsModal(targetChildId = null) {
+      const cid = targetChildId && CHILD_CONFIGS[targetChildId] ? targetChildId : appState.activeChild;
+      loadTaskSettingsDraft(cid);
+      const modal = document.getElementById('task-settings-modal');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeTaskSettingsModal() {
+      const modal = document.getElementById('task-settings-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function loadTaskSettingsDraft(cid) {
+      const child = appState.children[cid] || appState.children.changhyun;
+      const cfg = CHILD_CONFIGS[cid];
+      taskSettingsDraft.childId = cid;
+      taskSettingsDraft.dailyTasks = cloneTaskList(
+        child.customDailyTasks && child.customDailyTasks.length ? child.customDailyTasks : cfg.dailyTasks
+      );
+      taskSettingsDraft.momTasks = cloneTaskList(
+        child.customMomTasks && child.customMomTasks.length ? child.customMomTasks : DEFAULT_MOM_TASKS
+      );
+      taskSettingsDraft.momRequiredDays = Array.isArray(child.momRequiredDays)
+        ? [...child.momRequiredDays]
+        : [...DEFAULT_MOM_REQUIRED_DAYS];
+      renderTaskSettingsForm();
+    }
+
+    function switchTaskSettingsChild(cid) {
+      if (!CHILD_CONFIGS[cid]) return;
+      loadTaskSettingsDraft(cid);
+    }
+
+    function syncTaskSettingsDraftFromInputs() {
+      document.querySelectorAll('#task-settings-daily-rows [data-row-idx]').forEach(row => {
+        const idx = Number(row.dataset.rowIdx);
+        if (!taskSettingsDraft.dailyTasks[idx]) return;
+        const labelEl = row.querySelector('[data-field="label"]');
+        const starEl = row.querySelector('[data-field="star"]');
+        taskSettingsDraft.dailyTasks[idx].label = (labelEl?.value || '').trim();
+        taskSettingsDraft.dailyTasks[idx].star = Math.max(1, parseInt(starEl?.value || '1', 10) || 1);
+      });
+      document.querySelectorAll('#task-settings-mom-rows [data-row-idx]').forEach(row => {
+        const idx = Number(row.dataset.rowIdx);
+        if (!taskSettingsDraft.momTasks[idx]) return;
+        const labelEl = row.querySelector('[data-field="label"]');
+        const starEl = row.querySelector('[data-field="star"]');
+        taskSettingsDraft.momTasks[idx].label = (labelEl?.value || '').trim();
+        taskSettingsDraft.momTasks[idx].star = Math.max(1, parseInt(starEl?.value || '2', 10) || 2);
+      });
+    }
+
+    function renderTaskSettingsForm() {
+      const chBtn = document.getElementById('task-setting-child-changhyun');
+      const dhBtn = document.getElementById('task-setting-child-donghyun');
+      if (chBtn && dhBtn) {
+        chBtn.className = taskSettingsDraft.childId === 'changhyun'
+          ? 'flex-1 py-2 rounded-xl text-sm sm:text-base font-extrabold bg-indigo-600 text-white shadow-sm transition'
+          : 'flex-1 py-2 rounded-xl text-sm sm:text-base font-extrabold bg-white text-slate-700 hover:bg-slate-100 transition';
+        dhBtn.className = taskSettingsDraft.childId === 'donghyun'
+          ? 'flex-1 py-2 rounded-xl text-sm sm:text-base font-extrabold bg-indigo-600 text-white shadow-sm transition'
+          : 'flex-1 py-2 rounded-xl text-sm sm:text-base font-extrabold bg-white text-slate-700 hover:bg-slate-100 transition';
+      }
+
+      const dailyWrap = document.getElementById('task-settings-daily-rows');
+      if (dailyWrap) {
+        dailyWrap.innerHTML = taskSettingsDraft.dailyTasks.map((t, idx) => `
+          <div data-row-idx="${idx}" class="flex items-center gap-2 bg-white p-2 rounded-xl border border-indigo-100">
+            <input type="text" data-field="label" value="${escapeHtml(t.label)}" placeholder="과제 이름 입력" class="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-slate-200 text-sm sm:text-base font-bold text-slate-800" />
+            <div class="flex items-center gap-1 shrink-0">
+              <span class="text-xs font-extrabold text-indigo-700">+</span>
+              <input type="number" data-field="star" min="1" max="10" value="${t.star || 1}" class="w-14 px-2 py-1.5 rounded-lg border border-slate-200 text-center text-sm font-extrabold text-indigo-700" />
+              <span class="text-xs font-extrabold text-indigo-700">⭐</span>
+            </div>
+            <button type="button" onclick="removeTaskSettingRow('daily', ${idx})" class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-rose-50 hover:bg-rose-100 text-rose-600 transition shrink-0">삭제</button>
+          </div>
+        `).join('');
+      }
+
+      const momWrap = document.getElementById('task-settings-mom-rows');
+      if (momWrap) {
+        momWrap.innerHTML = taskSettingsDraft.momTasks.map((t, idx) => `
+          <div data-row-idx="${idx}" class="flex items-center gap-2 bg-white p-2 rounded-xl border border-purple-100">
+            <input type="text" data-field="label" value="${escapeHtml(t.label)}" placeholder="엄마과제 이름 입력" class="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-slate-200 text-sm sm:text-base font-bold text-slate-800" />
+            <div class="flex items-center gap-1 shrink-0">
+              <span class="text-xs font-extrabold text-purple-700">+</span>
+              <input type="number" data-field="star" min="1" max="10" value="${t.star || 2}" class="w-14 px-2 py-1.5 rounded-lg border border-slate-200 text-center text-sm font-extrabold text-purple-700" />
+              <span class="text-xs font-extrabold text-purple-700">⭐</span>
+            </div>
+            <button type="button" onclick="removeTaskSettingRow('mom', ${idx})" class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-rose-50 hover:bg-rose-100 text-rose-600 transition shrink-0">삭제</button>
+          </div>
+        `).join('');
+      }
+
+      const daysWrap = document.getElementById('task-settings-days-wrap');
+      if (daysWrap) {
+        const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
+        daysWrap.innerHTML = dayNames.map((name, dIdx) => {
+          const active = taskSettingsDraft.momRequiredDays.includes(dIdx);
+          return `
+            <button type="button" onclick="toggleTaskSettingRequiredDay(${dIdx})" class="px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold border transition ${
+              active
+                ? 'bg-purple-600 text-white border-purple-600 shadow-sm'
+                : 'bg-white text-slate-600 border-slate-200 hover:bg-purple-50'
+            }">${name}요일</button>
+          `;
+        }).join('');
+      }
+    }
+
+    function addTaskSettingRow(type) {
+      syncTaskSettingsDraftFromInputs();
+      const uid = `${type}_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+      if (type === 'daily') {
+        if (taskSettingsDraft.dailyTasks.length >= 10) {
+          showToast('매일 약속은 최대 10개까지 등록할 수 있어요.', 'warn');
+          return;
+        }
+        taskSettingsDraft.dailyTasks.push({ key: uid, label: '', star: 1 });
+      } else {
+        if (taskSettingsDraft.momTasks.length >= 10) {
+          showToast('엄마과제는 최대 10개까지 등록할 수 있어요.', 'warn');
+          return;
+        }
+        taskSettingsDraft.momTasks.push({ key: uid, label: '', star: 2 });
+      }
+      renderTaskSettingsForm();
+    }
+
+    function removeTaskSettingRow(type, idx) {
+      syncTaskSettingsDraftFromInputs();
+      if (type === 'daily') {
+        if (taskSettingsDraft.dailyTasks.length <= 1) {
+          showToast('매일 약속은 최소 1개 이상 있어야 해요.', 'warn');
+          return;
+        }
+        taskSettingsDraft.dailyTasks.splice(idx, 1);
+      } else {
+        if (taskSettingsDraft.momTasks.length <= 1) {
+          showToast('엄마과제는 최소 1개 이상 있어야 해요.', 'warn');
+          return;
+        }
+        taskSettingsDraft.momTasks.splice(idx, 1);
+      }
+      renderTaskSettingsForm();
+    }
+
+    function toggleTaskSettingRequiredDay(dayIdx) {
+      syncTaskSettingsDraftFromInputs();
+      const idx = taskSettingsDraft.momRequiredDays.indexOf(dayIdx);
+      if (idx === -1) {
+        taskSettingsDraft.momRequiredDays.push(dayIdx);
+        taskSettingsDraft.momRequiredDays.sort((a, b) => a - b);
+      } else {
+        taskSettingsDraft.momRequiredDays.splice(idx, 1);
+      }
+      renderTaskSettingsForm();
+    }
+
+    function resetTaskSettingsToDefault() {
+      const cfg = CHILD_CONFIGS[taskSettingsDraft.childId] || CHILD_CONFIGS.changhyun;
+      taskSettingsDraft.dailyTasks = cloneTaskList(cfg.dailyTasks);
+      taskSettingsDraft.momTasks = cloneTaskList(DEFAULT_MOM_TASKS);
+      taskSettingsDraft.momRequiredDays = [...DEFAULT_MOM_REQUIRED_DAYS];
+      renderTaskSettingsForm();
+      showToast('기본 과제 목록으로 되돌렸어요. 저장 버튼을 눌러 적용해 주세요!', 'info');
+    }
+
+    function saveTaskSettings() {
+      syncTaskSettingsDraftFromInputs();
+      const cleanedDaily = taskSettingsDraft.dailyTasks
+        .filter(t => t.label.trim().length > 0)
+        .map((t, i) => ({
+          key: t.key || `daily_${Date.now()}_${i}`,
+          label: t.label.trim(),
+          star: Math.max(1, parseInt(t.star, 10) || 1)
+        }));
+      const cleanedMom = taskSettingsDraft.momTasks
+        .filter(t => t.label.trim().length > 0)
+        .map((t, i) => ({
+          key: t.key || `mom_${Date.now()}_${i}`,
+          label: t.label.trim(),
+          star: Math.max(1, parseInt(t.star, 10) || 2)
+        }));
+
+      if (!cleanedDaily.length || !cleanedMom.length) {
+        showToast('매일 약속과 엄마과제에 각각 1개 이상의 이름을 입력해 주세요!', 'warn');
+        return;
+      }
+
+      const cid = taskSettingsDraft.childId;
+      const child = appState.children[cid];
+      if (!child) return;
+
+      const todayISO = getTodayISO();
+      const requiredDays = [...taskSettingsDraft.momRequiredDays];
+
+      // 과거 날짜 기록 보존을 위해 기존 설정이 히스토리에 없으면 '2000-01-01' 기준으로 먼저 보관
+      if (!Array.isArray(child.taskHistory) || !child.taskHistory.length) {
+        const cfg = CHILD_CONFIGS[cid];
+        child.taskHistory = [{
+          effectiveFrom: '2000-01-01',
+          dailyTasks: cloneTaskList(child.customDailyTasks && child.customDailyTasks.length ? child.customDailyTasks : cfg.dailyTasks),
+          momTasks: cloneTaskList(child.customMomTasks && child.customMomTasks.length ? child.customMomTasks : DEFAULT_MOM_TASKS),
+          momRequiredDays: Array.isArray(child.momRequiredDays) ? [...child.momRequiredDays] : [...DEFAULT_MOM_REQUIRED_DAYS]
+        }];
+      }
+
+      // 오늘 날짜 기준으로 새 과제 설정 적용 (오늘 이전 날짜는 기존 히스토리 유지)
+      const existingTodayIdx = child.taskHistory.findIndex(h => h.effectiveFrom === todayISO);
+      const nextEntry = {
+        effectiveFrom: todayISO,
+        dailyTasks: cloneTaskList(cleanedDaily),
+        momTasks: cloneTaskList(cleanedMom),
+        momRequiredDays: [...requiredDays]
+      };
+      if (existingTodayIdx !== -1) {
+        child.taskHistory[existingTodayIdx] = nextEntry;
+      } else {
+        child.taskHistory.push(nextEntry);
+      }
+
+      child.customDailyTasks = cloneTaskList(cleanedDaily);
+      child.customMomTasks = cloneTaskList(cleanedMom);
+      child.momRequiredDays = [...requiredDays];
+
+      saveLocalOnlyState();
+      if (typeof window.pushCloudState === 'function') {
+        window.pushCloudState('child', cid);
+      }
+      renderAll();
+      closeTaskSettingsModal();
+      showToast(`⚙️ ${CHILD_CONFIGS[cid].name}의 과제 설정을 저장했어요! (과거 날짜 기록은 그대로 보존돼요)`, 'success');
+    }
+
+    // =========================================================================
     // 3. 단짝, 매일체크, 독서, 일기, 캐릭터 소환 액션
     // =========================================================================
     function openPartnerModal() {
@@ -1131,15 +1542,18 @@
       showToast(`💖 단짝 이름이 '${nextName}'(으)로 변경되었어요!`, 'success');
     }
 
-    function toggleMomSubjectTask(subj) {
+    function toggleMomSubjectTask(subjKey) {
       const child = getActiveChild();
       const dateStr = appState.activeDate;
-      const key = `mom_${dateStr}_${subj}`;
+      const key = `mom_${dateStr}_${subjKey}`;
+      const { momTasks } = getTasksForDate(child, appState.activeChild, dateStr);
+      const taskObj = momTasks.find(t => t.key === subjKey);
+      const starReward = taskObj ? (taskObj.star || 2) : 2;
       const nextVal = !child.dailyChecks[key];
       child.dailyChecks[key] = nextVal;
       if (!child.checkTimestamps) child.checkTimestamps = {};
       child.checkTimestamps[key] = Date.now();
-      child.stars = Math.max(0, (child.stars || 0) + (nextVal ? 2 : -2));
+      child.stars = Math.max(0, (child.stars || 0) + (nextVal ? starReward : -starReward));
       saveState('child');
       renderAll();
     }
@@ -1149,10 +1563,13 @@
       const dateStr = appState.activeDate;
       if (!child.dailyChecks[dateStr]) child.dailyChecks[dateStr] = {};
       if (!child.checkTimestamps) child.checkTimestamps = {};
+      const { dailyTasks } = getTasksForDate(child, appState.activeChild, dateStr);
+      const taskObj = dailyTasks.find(t => t.key === taskKey);
+      const starReward = taskObj ? (taskObj.star || 1) : 1;
       const nextVal = !child.dailyChecks[dateStr][taskKey];
       child.dailyChecks[dateStr][taskKey] = nextVal;
       child.checkTimestamps[`${dateStr}_${taskKey}`] = Date.now();
-      child.stars = Math.max(0, (child.stars || 0) + (nextVal ? 1 : -1));
+      child.stars = Math.max(0, (child.stars || 0) + (nextVal ? starReward : -starReward));
       saveState('child');
       renderAll();
     }
@@ -1832,6 +2249,24 @@
     function onDateChange(newDate) {
       if (!newDate) return;
       appState.activeDate = newDate;
+      saveLocalOnlyState();
+      renderAll();
+    }
+
+    // 성장달력에서 날짜를 선택하면 해당 날짜의 매일체크 화면으로 바로 이동
+    function selectCalendarDate(iso) {
+      if (!iso) return;
+      appState.activeDate = iso;
+      saveLocalOnlyState();
+      switchTab('planner');
+    }
+
+    function changeCalendarMonth(delta) {
+      const [y, m] = (appState.activeDate || getTodayISO()).split('-').map(Number);
+      const next = new Date(y, m - 1 + delta, 1);
+      const ny = next.getFullYear();
+      const nm = String(next.getMonth() + 1).padStart(2, '0');
+      appState.activeDate = `${ny}-${nm}-01`;
       saveLocalOnlyState();
       renderAll();
     }
@@ -2786,6 +3221,20 @@
         dateInput.value = dateStr;
       }
 
+      const todayISO = getTodayISO();
+      const pastBanner = document.getElementById('past-date-banner');
+      const pastBannerText = document.getElementById('past-date-banner-text');
+      if (pastBanner && pastBannerText) {
+        if (dateStr !== todayISO) {
+          pastBannerText.textContent = dateStr < todayISO
+            ? `🕰️ ${dateStr} 이전 날짜의 기록을 보고 있어요. (당시 설정된 과제가 그대로 표시돼요)`
+            : `📅 ${dateStr} 날짜의 플래너를 보고 있어요.`;
+          pastBanner.classList.remove('hidden');
+        } else {
+          pastBanner.classList.add('hidden');
+        }
+      }
+
       const chBtn = document.getElementById('child-btn-changhyun');
       const dhBtn = document.getElementById('child-btn-donghyun');
       if (chBtn && dhBtn) {
@@ -2810,16 +3259,17 @@
       }
 
       const check = child.dailyChecks[dateStr] || {};
+      const dateTasks = getTasksForDate(child, appState.activeChild, dateStr);
       const promisesEl = document.getElementById('daily-promises-list');
       if (promisesEl) {
-        promisesEl.innerHTML = cfg.dailyTasks.map(t => {
+        promisesEl.innerHTML = dateTasks.dailyTasks.map(t => {
           const done = !!check[t.key];
           return `
-            <button type="button" onclick="toggleDailyTask('${t.key}')" class="w-full flex items-center justify-between gap-1.5 px-2.5 sm:px-3.5 py-2.5 sm:py-3 rounded-xl border text-left transition ${
+            <button type="button" onclick="toggleDailyTask('${escapeHtml(t.key)}')" class="w-full flex items-center justify-between gap-1.5 px-2.5 sm:px-3.5 py-2.5 sm:py-3 rounded-xl border text-left transition ${
               done ? 'bg-indigo-50/90 border-indigo-300 text-indigo-950' : 'bg-slate-50/70 border-slate-200 text-slate-700 hover:bg-slate-100'
             }">
-              <span class="text-xs sm:text-base font-extrabold leading-snug">${done ? '✅' : '⬜'} <span class="${done ? 'line-through text-slate-400' : ''}">${t.label}</span></span>
-              <span class="text-[11px] sm:text-sm font-extrabold ${done ? 'line-through text-slate-400' : 'text-indigo-600'} shrink-0">+${t.star}⭐</span>
+              <span class="text-xs sm:text-base font-extrabold leading-snug">${done ? '✅' : '⬜'} <span class="${done ? 'line-through text-slate-400' : ''}">${escapeHtml(t.label)}</span></span>
+              <span class="text-[11px] sm:text-sm font-extrabold ${done ? 'line-through text-slate-400' : 'text-indigo-600'} shrink-0">+${t.star || 1}⭐</span>
             </button>
           `;
         }).join('');
@@ -2831,23 +3281,18 @@
         const dayOfWeek = new Date(y, m - 1, d).getDay();
         const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
         const dayLabel = dayNames[dayOfWeek] || '';
-        const isRequiredDay = [0, 2, 4].includes(dayOfWeek);
+        const isRequiredDay = (dateTasks.momRequiredDays || DEFAULT_MOM_REQUIRED_DAYS).includes(dayOfWeek);
 
         const momBadge = document.getElementById('mom-schedule-badge');
         if (momBadge) {
           momBadge.textContent = `${dayLabel}요일 · ${isRequiredDay ? '필수 요일' : '보너스 요일'}`;
         }
 
-        const subjectConfig = [
-          { subj: '엄마국어', isRequired: isRequiredDay },
-          { subj: '엄마수학', isRequired: isRequiredDay }
-        ];
-
-        momEl.innerHTML = subjectConfig.map(({ subj, isRequired }) => {
-          const key = `mom_${dateStr}_${subj}`;
+        momEl.innerHTML = dateTasks.momTasks.map(t => {
+          const key = `mom_${dateStr}_${t.key}`;
           const done = !!child.dailyChecks[key];
           return `
-            <button type="button" onclick="toggleMomSubjectTask('${subj}')" class="w-full flex items-center justify-between gap-1.5 px-2.5 sm:px-4 py-2.5 sm:py-3.5 rounded-2xl border text-left transition ${
+            <button type="button" onclick="toggleMomSubjectTask('${escapeHtml(t.key)}')" class="w-full flex items-center justify-between gap-1.5 px-2.5 sm:px-4 py-2.5 sm:py-3.5 rounded-2xl border text-left transition ${
               done ? 'bg-purple-50/90 border-purple-300 text-purple-950' : 'bg-white border-slate-200 text-slate-800 hover:bg-slate-50'
             }">
               <div class="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -2855,13 +3300,13 @@
                   done ? 'bg-purple-600 border-purple-600 text-white' : 'border-slate-300 text-transparent'
                 }">✓</span>
                 <div class="min-w-0">
-                  <div class="text-sm sm:text-lg font-extrabold truncate ${done ? 'line-through text-slate-400' : 'text-slate-900'}">${subj}</div>
+                  <div class="text-sm sm:text-lg font-extrabold truncate ${done ? 'line-through text-slate-400' : 'text-slate-900'}">${escapeHtml(t.label)}</div>
                   <div class="text-[11px] sm:text-sm font-bold mt-0.5 ${
-                    done ? 'line-through text-slate-400' : (isRequired ? 'text-indigo-700' : 'text-amber-600')
-                  }">${isRequired ? '필수 요일 미션' : '보너스 요일 미션'}</div>
+                    done ? 'line-through text-slate-400' : (isRequiredDay ? 'text-indigo-700' : 'text-amber-600')
+                  }">${isRequiredDay ? '필수 요일 미션' : '보너스 요일 미션'}</div>
                 </div>
               </div>
-              <span class="text-[11px] sm:text-sm font-extrabold px-2 sm:px-3 py-1 rounded-xl bg-slate-100 ${done ? 'line-through text-slate-400' : 'text-slate-700'} shrink-0">+2⭐</span>
+              <span class="text-[11px] sm:text-sm font-extrabold px-2 sm:px-3 py-1 rounded-xl bg-slate-100 ${done ? 'line-through text-slate-400' : 'text-slate-700'} shrink-0">+${t.star || 2}⭐</span>
             </button>
           `;
         }).join('');
@@ -3093,12 +3538,15 @@
         const hasReading = (child.readings || []).some(r => r.date === iso);
         const hasDiary = (child.diaries || []).some(d => d.date === iso);
         const praiseCnt = dayCheck.praiseCount || 0;
-        const momDoneAny = MOM_SUBJECT_OPTIONS.some(subj => !!child.dailyChecks?.[`mom_${iso}_${subj}`]) || !!child.dailyChecks?.[`mom_${iso}`];
-        const doneTasks = ['reading30', 'planning', 'reflection'].filter(k => !!dayCheck[k]).length + (momDoneAny ? 1 : 0);
+        const isoTasks = getTasksForDate(child, appState.activeChild, iso);
+        const momDoneAny = isoTasks.momTasks.some(t => !!child.dailyChecks?.[`mom_${iso}_${t.key}`])
+          || MOM_SUBJECT_OPTIONS.some(subj => !!child.dailyChecks?.[`mom_${iso}_${subj}`])
+          || !!child.dailyChecks?.[`mom_${iso}`];
+        const doneTasks = isoTasks.dailyTasks.filter(t => !!dayCheck[t.key]).length + (momDoneAny ? 1 : 0);
         const isSelected = iso === dateStr;
 
         html += `
-          <button type="button" onclick="onDateChange('${iso}')" class="h-16 sm:h-20 p-1.5 sm:p-2 rounded-xl border text-left flex flex-col justify-between transition ${
+          <button type="button" onclick="selectCalendarDate('${iso}')" class="h-16 sm:h-20 p-1.5 sm:p-2 rounded-xl border text-left flex flex-col justify-between transition ${
             isSelected ? 'bg-indigo-50 border-indigo-500 ring-2 ring-indigo-300' : 'bg-white border-slate-200 hover:bg-slate-50'
           }">
             <div class="flex items-center justify-between">
@@ -3233,23 +3681,53 @@
       appId: "1:355829864601:web:00be4928c25ccecff60008"
     };
 
-    const appId = typeof __app_id !== 'undefined' ? __app_id : 'family-growth-planner-shared';
+    const useManualConfig = !!(MANUAL_FIREBASE_CONFIG && MANUAL_FIREBASE_CONFIG.apiKey);
+    const appId = useManualConfig
+      ? 'family-growth-planner-shared'
+      : (typeof __app_id !== 'undefined' ? __app_id : 'family-growth-planner-shared');
     const clientSessionId = `dev_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
     let db = null;
     let auth = null;
     let currentUser = null;
     let docRefs = null;
+    let lastCloudError = null;
     const debounceTimers = {};
     let isApplyingRemote = false;
+
+    function describeCloudError(err) {
+      const code = String(err?.code || '');
+      if (code.includes('operation-not-allowed') || code.includes('admin-restricted-operation')) {
+        return {
+          badge: '⚠️ 익명 로그인 켜기 필요',
+          toast: 'Firebase → Authentication → 로그인 방법에서 [익명]을 사용 설정하고 저장해 주세요!'
+        };
+      }
+      if (code.includes('permission-denied')) {
+        return {
+          badge: '⚠️ DB 규칙 게시 필요',
+          toast: 'Firebase → Firestore Database → [규칙] 탭에서 규칙을 붙여넣고 [게시] 버튼을 눌러주세요!'
+        };
+      }
+      if (code.includes('unauthorized-domain')) {
+        return {
+          badge: '⚠️ 도메인 승인 필요',
+          toast: `Firebase → Authentication → 설정 → 승인된 도메인에 '${location.hostname}'을 추가해 주세요!`
+        };
+      }
+      return {
+        badge: `⚠️ 연결 오류 (${code || '네트워크'})`,
+        toast: `클라우드 연결 오류: ${code || err?.message || '인터넷 연결을 확인해 주세요.'}`
+      };
+    }
 
     function setSyncBadge(text, style = 'ok') {
       const badge = document.getElementById('sync-status-badge');
       if (!badge) return;
       const styles = {
-        ok: 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-50 text-emerald-700 border border-emerald-200',
-        syncing: 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-sky-50 text-sky-700 border border-sky-200',
-        local: 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-50 text-amber-800 border border-amber-200'
+        ok: 'px-2.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap',
+        syncing: 'px-2.5 py-1.5 rounded-xl text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200 whitespace-nowrap',
+        local: 'px-2.5 py-1.5 rounded-xl text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap'
       };
       badge.className = styles[style] || styles.ok;
       badge.textContent = text;
@@ -3363,9 +3841,11 @@
         }
       } catch (e) {
         console.warn('클라우드 저장 오류:', e);
-        setSyncBadge('⚠️ 오프라인 (로컬 보호 중)', 'local');
+        lastCloudError = e;
+        const info = describeCloudError(e);
+        setSyncBadge(info.badge, 'local');
         if (showFeedback) {
-          window.showToast?.('클라우드 연결이 잠시 불안정해요. 기기에는 안전하게 저장되었어요.', 'warn');
+          window.showToast?.(info.toast, 'warn');
         }
       }
     }
@@ -3382,7 +3862,12 @@
 
     window.forceCloudSyncNow = async () => {
       if (!currentUser || !docRefs) {
-        window.showToast?.('클라우드 설정을 연결하면 모든 기기에서 실시간 연동돼요!', 'info');
+        if (lastCloudError) {
+          const info = describeCloudError(lastCloudError);
+          window.showToast?.(info.toast, 'warn');
+        } else {
+          await initCloudSync();
+        }
         return;
       }
       await writeScopeNow('all', null, true);
@@ -3396,17 +3881,19 @@
       }
 
       try {
+        lastCloudError = null;
         setSyncBadge('☁️ 가족 클라우드 연결 중...', 'syncing');
         const app = initializeApp(config);
         auth = getAuth(app);
         db = getFirestore(app);
 
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
+        let cred = null;
+        if (!useManualConfig && typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          cred = await signInWithCustomToken(auth, __initial_auth_token);
         } else {
-          await signInAnonymously(auth);
+          cred = await signInAnonymously(auth);
         }
-        currentUser = auth.currentUser;
+        currentUser = cred?.user || auth.currentUser;
         if (!currentUser) return;
 
         docRefs = {
@@ -3466,15 +3953,15 @@
               if (!snap.exists()) return;
               const data = snap.data();
               if (data.updatedBy === clientSessionId) {
-                setSyncBadge(`☁️ 가족 실시간 연동 중 (${formatNowHM()})`, 'ok');
+                setSyncBadge(`☁️ 실시간 연동 (${formatNowHM()})`, 'ok');
                 return;
               }
               applyRemoteChild(cid, data);
-              setSyncBadge(`☁️ 가족 기록 자동 반영 (${formatNowHM()})`, 'ok');
+              setSyncBadge(`☁️ 기록 반영 (${formatNowHM()})`, 'ok');
             },
             error => {
               console.warn(`${cid} 실시간 동기화 오류:`, error);
-              setSyncBadge('⚠️ 동기화 대기 중', 'local');
+              setSyncBadge('⚠️ 동기화 대기', 'local');
             }
           );
         });
@@ -3492,10 +3979,13 @@
           }
         );
 
-        setSyncBadge(`☁️ 가족 실시간 연동 중 (${formatNowHM()})`, 'ok');
+        setSyncBadge(`☁️ 실시간 연동 (${formatNowHM()})`, 'ok');
       } catch (e) {
         console.warn('클라우드 초기화 실패:', e);
-        setSyncBadge('🔒 로컬 저장 모드', 'local');
+        lastCloudError = e;
+        const info = describeCloudError(e);
+        setSyncBadge(info.badge, 'local');
+        window.showToast?.(info.toast, 'warn');
       }
     }
 

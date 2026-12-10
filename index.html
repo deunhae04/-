@@ -335,7 +335,7 @@
 
     <!-- 2. 독서 탭 -->
     <section id="panel-reading" class="hidden space-y-4">
-      <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-3">
+      <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-5 space-y-3.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 id="reading-form-heading" class="font-display text-lg sm:text-xl font-bold text-slate-800">📚 오늘 읽은 책 기록하기</h2>
           <button type="button" id="cancel-reading-edit-btn" onclick="cancelReadingEdit()" class="hidden px-3 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
@@ -343,27 +343,33 @@
           </button>
         </div>
 
-        <!-- 읽는 중인 책 선택 -->
-        <div class="bg-sky-50/70 border border-sky-200/80 rounded-2xl p-3 space-y-1.5">
-          <label for="active-book-select" class="block text-xs sm:text-sm font-extrabold text-sky-900">
-            📖 읽는 중인 책 선택 (고르면 책 제목과 다음 시작 페이지가 자동으로 채워져요!)
-          </label>
-          <select id="active-book-select" onchange="onSelectActiveBook(this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-sky-200 bg-white font-bold text-slate-800">
-            <option value="">+ 새 책 직접 입력하기</option>
-          </select>
-        </div>
+        <datalist id="reading-book-options"></datalist>
 
         <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
-          <input id="book-title-input" type="text" placeholder="책 제목을 입력하세요" class="sm:col-span-2 px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold" />
-          <input id="book-start-page-input" type="number" min="1" max="5000" oninput="updateReadingPagesPreview()" placeholder="시작 페이지" class="px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold" />
-          <input id="book-end-page-input" type="number" min="1" max="5000" oninput="updateReadingPagesPreview()" placeholder="끝 페이지" class="px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold" />
+          <input id="book-title-input" list="reading-book-options" type="text"
+            onchange="onBookTitleInputChange(this.value)"
+            oninput="updateReadingPagesPreview()"
+            placeholder="책 제목을 입력하세요 (기존 책 선택 가능)"
+            class="sm:col-span-2 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 font-bold" />
+          <input id="book-start-page-input" type="number" min="1" max="5000" oninput="updateReadingPagesPreview()" placeholder="시작 페이지" class="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 font-bold" />
+          <input id="book-end-page-input" type="number" min="1" max="5000" oninput="updateReadingPagesPreview()" placeholder="끝 페이지" class="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-900 font-bold" />
         </div>
-        <p id="reading-pages-summary" class="text-xs sm:text-sm font-extrabold text-sky-700 px-1">
-          읽은 쪽수: 0쪽 · 저장 후 다음 기록 시 다음 페이지가 자동 제안돼요.
-        </p>
 
-        <textarea id="book-note-input" rows="7" placeholder="기억에 남는 장면이나 느낀 점을 자유롭게 적어보세요" class="w-full min-h-[210px] px-4 py-3.5 rounded-xl border border-slate-200 resize-y leading-relaxed"></textarea>
-        <div class="flex justify-end">
+        <div class="space-y-1.5">
+          <label for="book-quote-input" class="block text-sm sm:text-base font-extrabold text-slate-900">💬 기억에 남는 문장</label>
+          <textarea id="book-quote-input" rows="4" placeholder="책 속에서 마음에 남았거나 다시 보고 싶은 문장을 적어보세요" class="w-full min-h-[120px] px-4 py-3 rounded-xl border-2 border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 resize-y leading-relaxed"></textarea>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="book-note-input" class="block text-sm sm:text-base font-extrabold text-slate-900">💭 책을 읽고 느낀 점</label>
+          <textarea id="book-note-input" rows="6" placeholder="기억에 남는 장면이나 느낀 점을 자유롭게 적어보세요" class="w-full min-h-[180px] px-4 py-3.5 rounded-xl border-2 border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 resize-y leading-relaxed"></textarea>
+        </div>
+
+        <div id="reading-spell-panel" class="hidden rounded-2xl bg-indigo-50/80 border border-indigo-200 p-3.5 space-y-2.5"></div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <button type="button" onclick="runReadingSpellHelper()" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 transition">
+            🔍 맞춤법·띄어쓰기 검사
+          </button>
           <button type="button" id="save-reading-btn" onclick="saveReadingLog()" class="px-5 py-2.5 rounded-xl text-sm sm:text-base font-extrabold bg-sky-600 hover:bg-sky-700 text-white shadow transition">
             📘 독서 기록 저장 & 서재 등록 (+2⭐)
           </button>
@@ -413,8 +419,12 @@
         </div>
         <input id="diary-title-input" type="text" placeholder="오늘 일기의 제목을 적어보세요" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-bold" />
         <textarea id="diary-content-input" rows="9" placeholder="오늘 가장 즐거웠던 일이나 배운 점을 적어보세요" class="w-full min-h-[260px] px-4 py-3.5 rounded-xl border border-slate-200 resize-y leading-relaxed"></textarea>
+        <div id="diary-spell-panel" class="hidden rounded-2xl bg-indigo-50/80 border border-indigo-200 p-3.5 space-y-2.5"></div>
         <input id="mom-comment-input" type="text" placeholder="💌 엄마의 한마디 (선택)" class="w-full px-3.5 py-2.5 rounded-xl border border-rose-200 bg-rose-50/40" />
-        <div class="flex justify-end">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <button type="button" onclick="runSpellHelper('diary-content-input', 'diary-spell-panel')" class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 transition">
+            🔍 맞춤법·띄어쓰기 검사
+          </button>
           <button type="button" id="save-diary-btn" onclick="saveDiaryEntry()" class="px-5 py-2.5 rounded-xl text-sm sm:text-base font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow transition">
             ✏️ 일기 저장하기 (+2⭐)
           </button>
@@ -657,7 +667,6 @@
       };
     }
 
-    // 선택한 날짜 기준으로 당시 유효했던 과제 목록을 반환 (과거 날짜 기록 보존)
     function getTasksForDate(child, childId, dateStr) {
       const cfg = CHILD_CONFIGS[childId] || CHILD_CONFIGS.changhyun;
       const fallbackDaily = Array.isArray(child?.customDailyTasks) && child.customDailyTasks.length
@@ -819,7 +828,6 @@
     }
     window.saveLocalOnlyState = saveLocalOnlyState;
 
-    // scope: 'child' (현재 선택된 아이만) | 'settings' (가족 비밀번호) | 'all' (전체)
     function saveState(scope = 'child') {
       const cid = appState.activeChild;
       if (appState.children?.[cid]) {
@@ -1269,7 +1277,6 @@
       const todayISO = getTodayISO();
       const requiredDays = [...taskSettingsDraft.momRequiredDays];
 
-      // 과거 날짜 기록 보존을 위해 기존 설정이 히스토리에 없으면 '2000-01-01' 기준으로 먼저 보관
       if (!Array.isArray(child.taskHistory) || !child.taskHistory.length) {
         const cfg = CHILD_CONFIGS[cid];
         child.taskHistory = [{
@@ -1280,7 +1287,6 @@
         }];
       }
 
-      // 오늘 날짜 기준으로 새 과제 설정 적용 (오늘 이전 날짜는 기존 히스토리 유지)
       const existingTodayIdx = child.taskHistory.findIndex(h => h.effectiveFrom === todayISO);
       const nextEntry = {
         effectiveFrom: todayISO,
@@ -1305,6 +1311,231 @@
       renderAll();
       closeTaskSettingsModal();
       showToast(`⚙️ ${CHILD_CONFIGS[cid].name}의 과제 설정을 저장했어요! (과거 날짜 기록은 그대로 보존돼요)`, 'success');
+    }
+
+    // =========================================================================
+    // 2-2. 맞춤법·띄어쓰기 도우미
+    // =========================================================================
+    const SPELL_RULES = [
+      { wrong: '되요', right: '돼요', reason: '"되어요"의 줄임말이라 "돼요"가 맞아요.' },
+      { wrong: '안되', right: '안 돼', reason: '"안 되다"는 띄어 쓰고, 줄일 때는 "안 돼"가 맞아요.' },
+      { wrong: '몇일', right: '며칠', reason: '날짜를 셀 때는 "며칠"이 맞아요.' },
+      { wrong: '어떻해', right: '어떡해', reason: '"어떻게 해"의 줄임말이라 "어떡해"가 맞아요.' },
+      { wrong: '왠지', right: '웬지', reason: '"왠지"는 "왜인지"의 줄임말로 쓸 때만 맞고, "웬" 관형사 뒤엔 "웬지"를 살펴보세요.' },
+      { wrong: '금새', right: '금세', reason: '"금시에"의 줄임말이라 "금세"가 맞아요.' },
+      { wrong: '공부 했다', right: '공부했다', reason: '"공부하다"는 한 단어로 붙여 써요.' },
+      { wrong: '숙제 했다', right: '숙제했다', reason: '"숙제하다"는 한 단어로 붙여 써요.' },
+      { wrong: '정리 했다', right: '정리했다', reason: '"정리하다"는 한 단어로 붙여 써요.' },
+      { wrong: '노력 했다', right: '노력했다', reason: '"노력하다"는 한 단어로 붙여 써요.' },
+      { wrong: '생각 했다', right: '생각했다', reason: '"생각하다"는 한 단어로 붙여 써요.' },
+      { wrong: '행복 했다', right: '행복했다', reason: '"행복하다"는 한 단어로 붙여 써요.' },
+      { wrong: '기분 좋았다', right: '기분이 좋았다', reason: '조사 "이"를 넣으면 자연스러워요.' }
+    ].filter(r => r.wrong !== r.right);
+
+    function findSpellSuggestions(text) {
+      const source = String(text || '');
+      const findings = [];
+      SPELL_RULES.forEach((rule, idx) => {
+        if (!rule.wrong || rule.wrong === rule.right) return;
+        let startIdx = 0;
+        while (startIdx < source.length) {
+          const foundAt = source.indexOf(rule.wrong, startIdx);
+          if (foundAt === -1) break;
+          findings.push({
+            id: `${idx}_${foundAt}`,
+            wrong: rule.wrong,
+            right: rule.right,
+            reason: rule.reason
+          });
+          startIdx = foundAt + rule.wrong.length;
+        }
+      });
+      return findings;
+    }
+
+    function runSpellHelper(textareaId, panelId) {
+      const ta = document.getElementById(textareaId);
+      const panel = document.getElementById(panelId);
+      if (!ta || !panel) return;
+
+      const text = ta.value || '';
+      if (!text.trim()) {
+        showToast('먼저 글을 적어본 뒤 맞춤법·띄어쓰기 검사를 눌러주세요!', 'info');
+        return;
+      }
+
+      renderSpellPanel(textareaId, panelId);
+    }
+
+    function runReadingSpellHelper() {
+      const quoteEl = document.getElementById('book-quote-input');
+      const noteEl = document.getElementById('book-note-input');
+      const panel = document.getElementById('reading-spell-panel');
+      if (!panel) return;
+
+      const combined = `${quoteEl?.value || ''} ${noteEl?.value || ''}`.trim();
+      if (!combined) {
+        showToast('기억에 남는 문장이나 느낀 점을 적은 뒤 검사를 눌러주세요!', 'info');
+        return;
+      }
+      renderReadingSpellPanel();
+    }
+
+    function renderReadingSpellPanel() {
+      const quoteEl = document.getElementById('book-quote-input');
+      const noteEl = document.getElementById('book-note-input');
+      const panel = document.getElementById('reading-spell-panel');
+      if (!panel) return;
+
+      const quoteFindings = findSpellSuggestions(quoteEl?.value || '').map(f => ({ ...f, targetId: 'book-quote-input', fieldLabel: '기억에 남는 문장' }));
+      const noteFindings = findSpellSuggestions(noteEl?.value || '').map(f => ({ ...f, targetId: 'book-note-input', fieldLabel: '느낀 점' }));
+      const findings = [...quoteFindings, ...noteFindings];
+      panel.classList.remove('hidden');
+
+      if (!findings.length) {
+        panel.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs sm:text-sm font-extrabold text-emerald-800">✨ 검사 완료! 자주 틀리는 맞춤법·띄어쓰기 오류가 보이지 않아요.</span>
+            <button type="button" onclick="document.getElementById('reading-spell-panel').classList.add('hidden')" class="text-xs font-extrabold text-slate-500 hover:text-slate-700">닫기</button>
+          </div>
+        `;
+        return;
+      }
+
+      panel.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs sm:text-sm font-extrabold text-indigo-950">🔍 살펴볼 표현 ${findings.length}개를 찾았어요!</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="applyAllReadingSpellFixes()" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white transition">
+              ✨ 모두 고치기
+            </button>
+            <button type="button" onclick="document.getElementById('reading-spell-panel').classList.add('hidden')" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-white text-slate-600 border border-slate-200">
+              닫기
+            </button>
+          </div>
+        </div>
+        <div class="space-y-1.5">
+          ${findings.map((f, i) => `
+            <div class="bg-white rounded-xl p-2.5 border border-indigo-100 flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs sm:text-sm">
+                <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold mr-1">${escapeHtml(f.fieldLabel)}</span>
+                <span class="line-through text-rose-600 font-extrabold">${escapeHtml(f.wrong)}</span>
+                <span class="mx-1 text-slate-400">→</span>
+                <span class="text-emerald-700 font-extrabold">${escapeHtml(f.right)}</span>
+                <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(f.reason)}</p>
+              </div>
+              <button type="button" onclick="applySingleReadingSpellFix(${i})" class="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition shrink-0">
+                고치기
+              </button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function applySingleReadingSpellFix(index) {
+      const quoteEl = document.getElementById('book-quote-input');
+      const noteEl = document.getElementById('book-note-input');
+      const quoteFindings = findSpellSuggestions(quoteEl?.value || '').map(f => ({ ...f, targetEl: quoteEl }));
+      const noteFindings = findSpellSuggestions(noteEl?.value || '').map(f => ({ ...f, targetEl: noteEl }));
+      const target = [...quoteFindings, ...noteFindings][index];
+      if (!target || !target.targetEl) return;
+      target.targetEl.value = target.targetEl.value.replace(target.wrong, target.right);
+      renderReadingSpellPanel();
+      showToast(`'${target.wrong}' → '${target.right}'으로 고쳤어요!`, 'success');
+    }
+
+    function applyAllReadingSpellFixes() {
+      const quoteEl = document.getElementById('book-quote-input');
+      const noteEl = document.getElementById('book-note-input');
+      let count = 0;
+      [quoteEl, noteEl].forEach(el => {
+        if (!el) return;
+        const found = findSpellSuggestions(el.value || '');
+        if (found.length) {
+          found.forEach(f => {
+            el.value = el.value.split(f.wrong).join(f.right);
+          });
+          count += found.length;
+        }
+      });
+      renderReadingSpellPanel();
+      if (count > 0) {
+        showToast(`✨ ${count}곳의 맞춤법·띄어쓰기를 한 번에 고쳤어요!`, 'success');
+      }
+    }
+
+    function renderSpellPanel(textareaId, panelId) {
+      const ta = document.getElementById(textareaId);
+      const panel = document.getElementById(panelId);
+      if (!ta || !panel) return;
+
+      const findings = findSpellSuggestions(ta.value || '');
+      panel.classList.remove('hidden');
+
+      if (!findings.length) {
+        panel.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs sm:text-sm font-extrabold text-emerald-800">✨ 검사 완료! 자주 틀리는 맞춤법·띄어쓰기 오류가 보이지 않아요.</span>
+            <button type="button" onclick="document.getElementById('${panelId}').classList.add('hidden')" class="text-xs font-extrabold text-slate-500 hover:text-slate-700">닫기</button>
+          </div>
+        `;
+        return;
+      }
+
+      panel.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs sm:text-sm font-extrabold text-indigo-950">🔍 살펴볼 표현 ${findings.length}개를 찾았어요!</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="applyAllSpellFixes('${textareaId}', '${panelId}')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white transition">
+              ✨ 모두 고치기
+            </button>
+            <button type="button" onclick="document.getElementById('${panelId}').classList.add('hidden')" class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-white text-slate-600 border border-slate-200">
+              닫기
+            </button>
+          </div>
+        </div>
+        <div class="space-y-1.5">
+          ${findings.map((f, i) => `
+            <div class="bg-white rounded-xl p-2.5 border border-indigo-100 flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs sm:text-sm">
+                <span class="line-through text-rose-600 font-extrabold">${escapeHtml(f.wrong)}</span>
+                <span class="mx-1 text-slate-400">→</span>
+                <span class="text-emerald-700 font-extrabold">${escapeHtml(f.right)}</span>
+                <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(f.reason)}</p>
+              </div>
+              <button type="button" onclick="applySingleSpellFix('${textareaId}', '${panelId}', ${i})" class="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 transition shrink-0">
+                고치기
+              </button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function applySingleSpellFix(textareaId, panelId, index) {
+      const ta = document.getElementById(textareaId);
+      if (!ta) return;
+      const findings = findSpellSuggestions(ta.value || '');
+      const target = findings[index];
+      if (!target) return;
+      ta.value = ta.value.replace(target.wrong, target.right);
+      renderSpellPanel(textareaId, panelId);
+      showToast(`'${target.wrong}' → '${target.right}'으로 고쳤어요!`, 'success');
+    }
+
+    function applyAllSpellFixes(textareaId, panelId) {
+      const ta = document.getElementById(textareaId);
+      if (!ta) return;
+      let nextText = ta.value || '';
+      const findings = findSpellSuggestions(nextText);
+      if (!findings.length) return;
+      findings.forEach(f => {
+        nextText = nextText.split(f.wrong).join(f.right);
+      });
+      ta.value = nextText;
+      renderSpellPanel(textareaId, panelId);
+      showToast(`✨ ${findings.length}곳의 맞춤법·띄어쓰기를 한 번에 고쳤어요!`, 'success');
     }
 
     // =========================================================================
@@ -1696,7 +1927,7 @@
     }
 
     // =========================================================================
-    // 3-1. 독서 기록(페이지 기반·읽는 중인 책 선택·다음 페이지 자동 제안·수정)
+    // 3-1. 독서 기록(페이지 기반·책 제목 입력란에서 기존 책 선택·다음 페이지 자동 제안·수정)
     // =========================================================================
     let editingReadingId = null;
 
@@ -1716,7 +1947,6 @@
 
     function recalculateLibraryFromReadings(child) {
       const map = new Map();
-      // 오래된 기록부터 순서대로 누적 계산
       const chronological = [...(child.readings || [])].reverse();
       chronological.forEach(r => {
         const title = String(r.title || '').trim();
@@ -1744,53 +1974,29 @@
       );
     }
 
-    function syncReadingBookSelector(child, selectedTitle = '') {
-      const selectEl = document.getElementById('active-book-select');
-      const titleInput = document.getElementById('book-title-input');
-      if (!selectEl) return;
-
+    function syncReadingBookSelector(child) {
+      const datalistEl = document.getElementById('reading-book-options');
+      if (!datalistEl) return;
       const books = child.library || [];
-      const currentTitleVal = selectedTitle || (titleInput?.value || '').trim();
-      selectEl.innerHTML = `<option value="">+ 새 책 직접 입력하기</option>` + books.map(b => {
-        const lastP = Number(b.lastPage || 0);
-        const nextP = lastP > 0 ? `${lastP + 1}쪽부터` : '첫 장부터';
-        return `<option value="${escapeHtml(b.title)}" ${b.title === currentTitleVal ? 'selected' : ''}>${escapeHtml(b.title)} (현재 ${lastP}쪽 · ${nextP})</option>`;
-      }).join('');
+      datalistEl.innerHTML = books.map(b => `<option value="${escapeHtml(b.title)}"></option>`).join('');
     }
 
-    function onSelectActiveBook(bookTitle) {
+    function onBookTitleInputChange(bookTitle) {
+      const cleanTitle = String(bookTitle || '').trim();
+      if (!cleanTitle || editingReadingId !== null) return;
       const child = getActiveChild();
-      const titleInput = document.getElementById('book-title-input');
-      const startInput = document.getElementById('book-start-page-input');
-      const endInput = document.getElementById('book-end-page-input');
-      if (!bookTitle) {
-        if (startInput && !editingReadingId) startInput.value = '';
-        if (endInput && !editingReadingId) endInput.value = '';
-        updateReadingPagesPreview();
-        return;
+      const lastPage = getBookLastPage(child, cleanTitle);
+      if (lastPage > 0) {
+        const startInput = document.getElementById('book-start-page-input');
+        const endInput = document.getElementById('book-end-page-input');
+        if (startInput) startInput.value = String(lastPage + 1);
+        if (endInput) endInput.value = '';
       }
-      if (titleInput) titleInput.value = bookTitle;
-      const lastPage = getBookLastPage(child, bookTitle);
-      const nextStart = lastPage > 0 ? lastPage + 1 : 1;
-      if (startInput) startInput.value = String(nextStart);
-      if (endInput) endInput.value = '';
-      if (endInput) endInput.focus();
       updateReadingPagesPreview();
     }
 
     function updateReadingPagesPreview() {
-      const summaryEl = document.getElementById('reading-pages-summary');
-      if (!summaryEl) return;
-      const startVal = parseInt(document.getElementById('book-start-page-input')?.value || '', 10);
-      const endVal = parseInt(document.getElementById('book-end-page-input')?.value || '', 10);
-      if (startVal > 0 && endVal >= startVal) {
-        const count = endVal - startVal + 1;
-        summaryEl.textContent = `읽은 쪽수: ${startVal}쪽 ~ ${endVal}쪽 (총 ${count}쪽) · 다음 기록 시 ${endVal + 1}쪽이 자동 제안돼요.`;
-      } else if (startVal > 0) {
-        summaryEl.textContent = `시작 페이지: ${startVal}쪽 · 끝 페이지를 입력해 주세요.`;
-      } else {
-        summaryEl.textContent = `읽은 쪽수: 0쪽 · 읽는 중인 책을 고르면 다음 시작 페이지가 자동으로 채워져요.`;
-      }
+      // 읽은 쪽수 안내 문구 미표시 유지
     }
 
     function startEditReading(readingId) {
@@ -1802,6 +2008,7 @@
       const titleEl = document.getElementById('book-title-input');
       const startEl = document.getElementById('book-start-page-input');
       const endEl = document.getElementById('book-end-page-input');
+      const quoteEl = document.getElementById('book-quote-input');
       const noteEl = document.getElementById('book-note-input');
       const headingEl = document.getElementById('reading-form-heading');
       const saveBtn = document.getElementById('save-reading-btn');
@@ -1813,13 +2020,13 @@
       if (titleEl) titleEl.value = target.title || '';
       if (startEl) startEl.value = String(startP);
       if (endEl) endEl.value = String(endP);
+      if (quoteEl) quoteEl.value = target.quote || '';
       if (noteEl) noteEl.value = target.note || '';
       if (headingEl) headingEl.textContent = '✏️ 독서 기록 수정하기';
       if (saveBtn) saveBtn.textContent = '💾 독서 수정 내용 저장';
       if (cancelBtn) cancelBtn.classList.remove('hidden');
 
-      syncReadingBookSelector(child, target.title || '');
-      updateReadingPagesPreview();
+      syncReadingBookSelector(child);
       titleEl?.focus();
     }
 
@@ -1828,30 +2035,31 @@
       const titleEl = document.getElementById('book-title-input');
       const startEl = document.getElementById('book-start-page-input');
       const endEl = document.getElementById('book-end-page-input');
+      const quoteEl = document.getElementById('book-quote-input');
       const noteEl = document.getElementById('book-note-input');
       const headingEl = document.getElementById('reading-form-heading');
       const saveBtn = document.getElementById('save-reading-btn');
       const cancelBtn = document.getElementById('cancel-reading-edit-btn');
-      const selectEl = document.getElementById('active-book-select');
 
       if (titleEl) titleEl.value = '';
       if (startEl) startEl.value = '';
       if (endEl) endEl.value = '';
+      if (quoteEl) quoteEl.value = '';
       if (noteEl) noteEl.value = '';
-      if (selectEl) selectEl.value = '';
       if (headingEl) headingEl.textContent = '📚 오늘 읽은 책 기록하기';
       if (saveBtn) saveBtn.textContent = '📘 독서 기록 저장 & 서재 등록 (+2⭐)';
       if (cancelBtn) cancelBtn.classList.add('hidden');
-      updateReadingPagesPreview();
     }
 
     function saveReadingLog() {
       const titleEl = document.getElementById('book-title-input');
       const startEl = document.getElementById('book-start-page-input');
       const endEl = document.getElementById('book-end-page-input');
+      const quoteEl = document.getElementById('book-quote-input');
       const noteEl = document.getElementById('book-note-input');
 
       const title = (titleEl?.value || '').trim();
+      const quote = (quoteEl?.value || '').trim();
       const note = (noteEl?.value || '').trim();
       if (!title) {
         showToast('책 제목을 입력해 주세요!', 'warn');
@@ -1876,6 +2084,7 @@
             startPage,
             endPage,
             pagesRead,
+            quote,
             note
           };
           recalculateLibraryFromReadings(child);
@@ -1896,6 +2105,7 @@
         startPage,
         endPage,
         pagesRead,
+        quote,
         note
       });
       recalculateLibraryFromReadings(child);
@@ -1905,11 +2115,12 @@
       if (titleEl) titleEl.value = title;
       if (startEl) startEl.value = String(nextPage);
       if (endEl) endEl.value = '';
+      if (quoteEl) quoteEl.value = '';
       if (noteEl) noteEl.value = '';
 
       saveState('child');
       renderAll();
-      showToast(`📘 '${title}' (${startPage}~${endPage}쪽, ${pagesRead}쪽) 저장 완료! (+2⭐) 다음엔 ${nextPage}쪽부터 이어서 적을 수 있어요!`, 'success');
+      showToast(`📘 '${title}' (${startPage}~${endPage}쪽, ${pagesRead}쪽) 저장 완료! (+2⭐)`, 'success');
     }
 
     function selectWeather(weather) {
@@ -2556,7 +2767,6 @@
       renderAll();
     }
 
-    // 성장달력에서 날짜를 선택하면 해당 날짜의 매일체크 화면으로 바로 이동
     function selectCalendarDate(iso) {
       if (!iso) return;
       appState.activeDate = iso;
@@ -3520,7 +3730,6 @@
       const dateStr = appState.activeDate;
 
       syncReadingBookSelector(child);
-      updateReadingPagesPreview();
 
       const dateInput = document.getElementById('planner-date');
       if (dateInput && dateInput.value !== dateStr) {
@@ -3715,9 +3924,10 @@
               : `${pagesCnt}쪽`;
             return `
               <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-start justify-between gap-2">
-                <div class="min-w-0 flex-1">
+                <div class="min-w-0 flex-1 space-y-1.5">
                   <p class="text-sm sm:text-base font-extrabold text-slate-800">📘 ${escapeHtml(r.title)} <span class="text-xs sm:text-sm font-bold text-sky-700">(${escapeHtml(pageLabel)})</span></p>
-                  ${r.note ? `<p class="text-xs sm:text-sm text-slate-600 mt-1 whitespace-pre-line">${escapeHtml(r.note)}</p>` : ''}
+                  ${r.quote ? `<p class="text-xs sm:text-sm font-bold text-indigo-900 bg-indigo-50/80 px-3 py-2 rounded-xl border border-indigo-100 whitespace-pre-line">💬 기억에 남는 문장: ${escapeHtml(r.quote)}</p>` : ''}
+                  ${r.note ? `<p class="text-xs sm:text-sm text-slate-700 whitespace-pre-line">💭 느낀 점: ${escapeHtml(r.note)}</p>` : ''}
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
                   <span class="text-xs font-bold text-slate-400">${escapeHtml(r.date || '')}</span>
@@ -4130,7 +4340,6 @@
           const remoteNorm = window.normalizeChildState(childId, parsedChild);
           const localNorm = window.normalizeChildState(childId, window.appState.children[childId]);
 
-          // 날짜별 체크 내역을 최신 타임스탬프 기준으로 병합하여 체크 누락 방지
           const mergedChecks = { ...(localNorm.dailyChecks || {}) };
           const allDates = new Set([
             ...Object.keys(localNorm.dailyChecks || {}),
@@ -4148,14 +4357,12 @@
               mergedChecks[key] = remVal;
               return;
             }
-            // mom_날짜_과목 형태 (boolean)
             if (typeof locVal === 'boolean' || typeof remVal === 'boolean') {
               const locTs = localNorm.checkTimestamps?.[key] || 0;
               const remTs = remoteNorm.checkTimestamps?.[key] || 0;
               mergedChecks[key] = remTs > locTs ? remVal : locVal;
               return;
             }
-            // 날짜별 객체 (dailyTasks + praiseCount)
             const locObj = typeof locVal === 'object' && locVal !== null ? locVal : {};
             const remObj = typeof remVal === 'object' && remVal !== null ? remVal : {};
             const mergedDay = { ...locObj, ...remObj };
@@ -4183,7 +4390,6 @@
             );
           });
 
-          // 추가 독서 횟수는 더 큰 값(취소 시 타임스탬프 비교) 유지
           const mergedExtra = { ...(localNorm.extraReadingDates || {}) };
           new Set([
             ...Object.keys(localNorm.extraReadingDates || {}),
@@ -4267,11 +4473,13 @@
             writeSettingsDoc()
           ]);
         } else {
+          const targetRef = docRefs[childId];
           const locUpdated = Number(window.appState?.children?.[childId]?.lastModifiedAt || 0);
-          const remUpdated = Number(snapData?.updatedAt || 0);
-          if (chSnap.exists()) {
-            applyRemoteChild(childId, snapData);
-            // 내 기기에 더 최신 변경이 있었으면 클라우드에도 바로 올려서 동기화
+          const remoteSnap = targetRef ? await getDoc(targetRef) : null;
+          if (remoteSnap && remoteSnap.exists()) {
+            const remoteData = remoteSnap.data();
+            const remUpdated = Number(remoteData?.updatedAt || 0);
+            applyRemoteChild(childId, remoteData);
             if (locUpdated > remUpdated) {
               await writeChildDoc(childId);
             }
@@ -4347,7 +4555,6 @@
           legacyMaster: doc(db, 'artifacts', appId, 'public', 'data', 'family_planner', 'master')
         };
 
-        // 최초 접속 시 기존 통합 문서(master)가 있다면 아이별 분리 문서로 안전하게 자동 이관
         const [chSnap, dhSnap, setSnap] = await Promise.all([
           getDoc(docRefs.changhyun),
           getDoc(docRefs.donghyun),
@@ -4389,7 +4596,6 @@
           else await writeSettingsDoc();
         }
 
-        // 아이별·설정별 실시간 개별 감시 (동시 사용 시 충돌 없음)
         ['changhyun', 'donghyun'].forEach(cid => {
           onSnapshot(
             docRefs[cid],

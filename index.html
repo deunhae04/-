@@ -2252,10 +2252,16 @@
       if (!inputEl) return;
       const comment = inputEl.value.trim();
       const child = getActiveChild();
-      const target = (child.diaries || []).find(d => String(d.id) === String(diaryId));
-      if (!target) return;
+      if (!Array.isArray(child.diaries)) child.diaries = [];
+      const target = child.diaries.find(d => String(d.id) === String(diaryId));
+      if (!target) {
+        showToast('해당 일기를 찾지 못했어요. 새로고침 후 다시 시도해 주세요.', 'warn');
+        return;
+      }
 
       target.momComment = comment;
+      target.momCommentUpdatedAt = Date.now();
+      child.lastModifiedAt = Date.now();
       saveState('child');
       renderAll();
       showToast(comment ? '💌 엄마의 한마디를 일기 밑에 남겼어요!' : '💌 엄마의 한마디를 지웠어요.', 'success');
@@ -4406,6 +4412,38 @@
           const remUpdated = Number(remoteNorm.lastModifiedAt || data.updatedAt || 0);
           const preferRemoteMeta = remUpdated >= locUpdated;
 
+          // 일기 목록은 id 기준으로 병합하여 엄마 코멘트(momComment) 수정이 유실되지 않도록 보호
+          const diaryMap = new Map();
+          (localNorm.diaries || []).forEach(d => {
+            if (d && d.id !== undefined) diaryMap.set(String(d.id), { ...d });
+          });
+          (remoteNorm.diaries || []).forEach(rd => {
+            if (!rd || rd.id === undefined) return;
+            const key = String(rd.id);
+            const ld = diaryMap.get(key);
+            if (!ld) {
+              diaryMap.set(key, { ...rd });
+            } else {
+              const lCommentTs = Number(ld.momCommentUpdatedAt || 0);
+              const rCommentTs = Number(rd.momCommentUpdatedAt || 0);
+              const keepLocalComment = lCommentTs > rCommentTs || (!rd.momComment && !!ld.momComment && remUpdated <= locUpdated);
+              diaryMap.set(key, {
+                ...(preferRemoteMeta ? rd : ld),
+                title: preferRemoteMeta ? (rd.title ?? ld.title) : (ld.title ?? rd.title),
+                content: preferRemoteMeta ? (rd.content ?? ld.content) : (ld.content ?? rd.content),
+                weather: preferRemoteMeta ? (rd.weather ?? ld.weather) : (ld.weather ?? rd.weather),
+                mood: preferRemoteMeta ? (rd.mood ?? ld.mood) : (ld.mood ?? rd.mood),
+                momComment: keepLocalComment ? (ld.momComment || '') : (rd.momComment || ''),
+                momCommentUpdatedAt: Math.max(lCommentTs, rCommentTs)
+              });
+            }
+          });
+          const mergedDiaries = Array.from(diaryMap.values()).sort((a, b) => {
+            const dCmp = String(b.date || '').localeCompare(String(a.date || ''));
+            if (dCmp !== 0) return dCmp;
+            return Number(b.id || 0) - Number(a.id || 0);
+          });
+
           const mergedChild = {
             ...(preferRemoteMeta ? remoteNorm : localNorm),
             stars: remUpdated > locUpdated ? remoteNorm.stars : Math.max(Number(localNorm.stars || 0), Number(remoteNorm.stars || 0)),
@@ -4413,7 +4451,7 @@
             checkTimestamps: mergedTimestamps,
             extraReadingDates: mergedExtra,
             readings: (remoteNorm.readings?.length || 0) >= (localNorm.readings?.length || 0) ? remoteNorm.readings : localNorm.readings,
-            diaries: (remoteNorm.diaries?.length || 0) >= (localNorm.diaries?.length || 0) ? remoteNorm.diaries : localNorm.diaries,
+            diaries: mergedDiaries,
             library: (remoteNorm.library?.length || 0) >= (localNorm.library?.length || 0) ? remoteNorm.library : localNorm.library,
             creatures: (remoteNorm.creatures?.length || 0) >= (localNorm.creatures?.length || 0) ? remoteNorm.creatures : localNorm.creatures,
             lastModifiedAt: Math.max(locUpdated, remUpdated)

@@ -1904,12 +1904,8 @@
         showToast('취소할 추가 독서 적립 내역이 없어요.', 'info');
         return;
       }
-      const nextCount = curCount - 1;
-      if (nextCount === 0) {
-        delete child.extraReadingDates[dateStr];
-      } else {
-        child.extraReadingDates[dateStr] = nextCount;
-      }
+      const nextCount = Math.max(0, curCount - 1);
+      child.extraReadingDates[dateStr] = nextCount;
       child.checkTimestamps[`extra_${dateStr}`] = Date.now();
       adjustChildStars(child, -3);
       saveState('child');
@@ -4454,67 +4450,10 @@
             const rCnt = typeof remoteNorm.extraReadingDates?.[dKey] === 'number' ? remoteNorm.extraReadingDates[dKey] : (remoteNorm.extraReadingDates?.[dKey] ? 1 : 0);
             const lTs = localNorm.checkTimestamps?.[`extra_${dKey}`] || 0;
             const rTs = remoteNorm.checkTimestamps?.[`extra_${dKey}`] || 0;
-            mergedExtra[dKey] = rTs > lTs ? rCnt : Math.max(lCnt, rCnt);
-          });
-
-          const locUpdated = Number(localNorm.lastModifiedAt || 0);
-          const remUpdated = Number(remoteNorm.lastModifiedAt || data.updatedAt || 0);
-          const preferRemoteMeta = remUpdated >= locUpdated;
-
-          // 별 개수는 항상 최신 변경 시점(starsUpdatedAt / lastModifiedAt)을 기준으로 선택해 차감 후 되살아남 방지
-          const locStarsTs = Number(localNorm.starsUpdatedAt || locUpdated || 0);
-          const remStarsTs = Number(remoteNorm.starsUpdatedAt || remUpdated || 0);
-          const resolvedStars = remStarsTs > locStarsTs
-            ? Math.max(0, Number(remoteNorm.stars || 0))
-            : Math.max(0, Number(localNorm.stars || 0));
-
-          const creatureMap = new Map();
-          const getCreatureKey = c => c?.id
-            ? `id:${String(c.id)}`
-            : `spec:${String(c?.speciesId || '')}|${String(c?.attr || '')}|${String(c?.trait || '')}`;
-          const upsertCreature = c => {
-            if (!c) return;
-            const key = getCreatureKey(c);
-            const prev = creatureMap.get(key);
-            if (!prev) {
-              creatureMap.set(key, { ...c });
-              return;
-            }
-            creatureMap.set(key, {
-              ...prev,
-              ...c,
-              level: Math.max(Number(prev.level || 1), Number(c.level || 1)),
-              summonCount: Math.max(Number(prev.summonCount || 1), Number(c.summonCount || 1)),
-              favorite: !!(prev.favorite || c.favorite)
-            });
-          };
-          (localNorm.creatures || []).forEach(upsertCreature);
-          (remoteNorm.creatures || []).forEach(upsertCreature);
-          const mergedCreatures = Array.from(creatureMap.values());
-
-          const diaryMap = new Map();
-          (localNorm.diaries || []).forEach(d => {
-            if (d && d.id !== undefined) diaryMap.set(String(d.id), { ...d });
-          });
-          (remoteNorm.diaries || []).forEach(rd => {
-            if (!rd || rd.id === undefined) return;
-            const key = String(rd.id);
-            const ld = diaryMap.get(key);
-            if (!ld) {
-              diaryMap.set(key, { ...rd });
+            if (lTs > 0 || rTs > 0) {
+              mergedExtra[dKey] = rTs > lTs ? rCnt : lCnt;
             } else {
-              const lCommentTs = Number(ld.momCommentUpdatedAt || 0);
-              const rCommentTs = Number(rd.momCommentUpdatedAt || 0);
-              const keepLocalComment = lCommentTs > rCommentTs || (!rd.momComment && !!ld.momComment && remUpdated <= locUpdated);
-              diaryMap.set(key, {
-                ...(preferRemoteMeta ? rd : ld),
-                title: preferRemoteMeta ? (rd.title ?? ld.title) : (ld.title ?? rd.title),
-                content: preferRemoteMeta ? (rd.content ?? ld.content) : (ld.content ?? rd.content),
-                weather: preferRemoteMeta ? (rd.weather ?? ld.weather) : (ld.weather ?? rd.weather),
-                mood: preferRemoteMeta ? (rd.mood ?? ld.mood) : (ld.mood ?? rd.mood),
-                momComment: keepLocalComment ? (ld.momComment || '') : (rd.momComment || ''),
-                momCommentUpdatedAt: Math.max(lCommentTs, rCommentTs)
-              });
+              mergedExtra[dKey] = Math.max(lCnt, rCnt);
             }
           });
           const mergedDiaries = Array.from(diaryMap.values()).sort((a, b) => {

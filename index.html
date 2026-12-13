@@ -85,6 +85,48 @@
     </div>
   </div>
 
+  <!-- 누구의 기록장인지 선택하는 전용 화면 (비밀번호 통과 후 표시) -->
+  <div id="child-picker-overlay" class="hidden fixed inset-0 z-[95] bg-gradient-to-br from-indigo-900/90 via-slate-900/90 to-purple-900/90 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-indigo-100 space-y-6 text-center">
+      <div class="space-y-1.5">
+        <div class="text-4xl">👋</div>
+        <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-indigo-950">오늘 누가 기록할까요?</h2>
+        <p class="text-sm sm:text-base font-bold text-slate-600">자기 이름 카드를 눌러 내 기록장으로 들어가세요!</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <button type="button" onclick="enterChildJournal('changhyun')" class="group p-6 rounded-3xl bg-gradient-to-b from-indigo-50 to-sky-50 hover:from-indigo-100 hover:to-sky-100 border-2 border-indigo-300 hover:border-indigo-600 shadow-md hover:shadow-lg transition flex flex-col items-center gap-2.5 active:scale-95">
+          <div id="picker-avatar-changhyun" class="w-20 h-20 rounded-2xl bg-white border-2 border-indigo-200 flex items-center justify-center text-4xl shadow-sm group-hover:scale-105 transition">👦</div>
+          <span class="text-xl sm:text-2xl font-extrabold text-indigo-950">이창현 기록장</span>
+          <span id="picker-info-changhyun" class="text-xs sm:text-sm font-extrabold text-indigo-700 bg-white/90 px-3 py-1 rounded-full border border-indigo-200">창현이 전용 공간</span>
+        </button>
+
+        <button type="button" onclick="enterChildJournal('donghyun')" class="group p-6 rounded-3xl bg-gradient-to-b from-emerald-50 to-teal-50 hover:from-emerald-100 hover:to-teal-100 border-2 border-emerald-300 hover:border-emerald-600 shadow-md hover:shadow-lg transition flex flex-col items-center gap-2.5 active:scale-95">
+          <div id="picker-avatar-donghyun" class="w-20 h-20 rounded-2xl bg-white border-2 border-emerald-200 flex items-center justify-center text-4xl shadow-sm group-hover:scale-105 transition">🧒</div>
+          <span class="text-xl sm:text-2xl font-extrabold text-emerald-950">이동현 기록장</span>
+          <span id="picker-info-donghyun" class="text-xs sm:text-sm font-extrabold text-emerald-700 bg-white/90 px-3 py-1 rounded-full border border-emerald-200">동현이 전용 공간</span>
+        </button>
+      </div>
+
+      <button type="button" onclick="lockPlanner()" class="text-xs sm:text-sm font-extrabold text-slate-400 hover:text-slate-600 transition">
+        🔒 처음 잠금 화면으로 돌아가기
+      </button>
+    </div>
+  </div>
+
+  <!-- 다른 형제 기록장으로 전환 확인 모달 -->
+  <div id="switch-child-confirm-modal" class="hidden fixed inset-0 z-[90] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-xl border border-amber-200 space-y-4 text-center">
+      <div class="text-4xl">🔄</div>
+      <h3 id="switch-child-confirm-title" class="font-display text-xl font-extrabold text-slate-900">기록장을 바꿀까요?</h3>
+      <p id="switch-child-confirm-desc" class="text-sm sm:text-base font-bold text-slate-600 leading-relaxed"></p>
+      <div class="flex items-center justify-center gap-2.5 pt-1">
+        <button type="button" onclick="closeSwitchChildConfirm()" class="flex-1 py-2.5 rounded-xl text-sm font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">취소</button>
+        <button type="button" onclick="confirmSwitchChild()" class="flex-1 py-2.5 rounded-xl text-sm font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">네, 바꿀게요</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 가족 비밀번호 변경 모달 -->
   <div id="passcode-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-xl border border-indigo-100 space-y-4">
@@ -228,16 +270,24 @@
     </header>
 
     <!-- 아이 선택 및 요약 바 -->
-    <section class="bg-white/95 backdrop-blur rounded-2xl shadow-sm border border-slate-200/80 p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-2">
-        <button type="button" onclick="selectChild('changhyun')" id="child-btn-changhyun" class="px-4 py-2.5 rounded-xl text-sm sm:text-base font-extrabold bg-indigo-600 text-white shadow transition">
-          👦 이창현
-        </button>
-        <button type="button" onclick="selectChild('donghyun')" id="child-btn-donghyun" class="px-4 py-2.5 rounded-xl text-sm sm:text-base font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
-          🧒 이동현
-        </button>
+    <section id="active-child-header-card" class="bg-white/95 backdrop-blur rounded-2xl shadow-sm border-2 border-indigo-300 p-3.5 sm:p-4 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="selectChild('changhyun')" id="child-btn-changhyun" class="px-4 py-2.5 rounded-xl text-sm sm:text-base font-extrabold bg-indigo-600 text-white shadow transition">
+            👦 이창현
+          </button>
+          <button type="button" onclick="selectChild('donghyun')" id="child-btn-donghyun" class="px-4 py-2.5 rounded-xl text-sm sm:text-base font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">
+            🧒 이동현
+          </button>
+          <button type="button" onclick="openChildPickerOverlay()" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition">
+            👋 사용자 선택
+          </button>
+        </div>
+        <div id="child-summary-bar" class="flex flex-wrap items-center gap-2 text-sm sm:text-base font-bold"></div>
       </div>
-      <div id="child-summary-bar" class="flex flex-wrap items-center gap-2 text-sm sm:text-base font-bold"></div>
+      <div id="active-child-banner" class="px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-950 border border-indigo-200 text-sm sm:text-base font-extrabold flex items-center justify-between gap-2">
+        <span>👦 지금 <strong>이창현</strong>의 기록장을 사용 중이에요!</span>
+      </div>
     </section>
 
     <!-- 메인 탭 네비게이션 -->
@@ -789,7 +839,7 @@
         ...fallback,
         ...parsed,
         children: mergedChildren,
-        activeDate: parsed.activeDate || getTodayISO(),
+        activeDate: getTodayISO(),
         activeTab: parsed.activeTab || 'planner',
         familyPasscode: parsed.familyPasscode || '1234',
         passcodeChanged: !!parsed.passcodeChanged
@@ -798,42 +848,56 @@
 
     function loadInitialState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY) || window.name;
-        if (!raw) return mergePlannerState(null);
-        const parsed = typeof raw === 'string' && raw.startsWith('{') ? JSON.parse(raw) : null;
-        return mergePlannerState(parsed);
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          return mergePlannerState(JSON.parse(raw));
+        }
       } catch (e) {
-        return mergePlannerState(null);
+        console.warn('로컬 스토리지 불러오기 오류:', e);
       }
+      return mergePlannerState(null);
     }
 
-    function openTripleLockDB() {
+    let appState = loadInitialState();
+    window.appState = appState;
+    window.normalizeChildState = normalizeChildState;
+
+    function getActiveChild() {
+      if (!appState.children[appState.activeChild]) {
+        appState.activeChild = 'changhyun';
+      }
+      return appState.children[appState.activeChild];
+    }
+
+    function openPlannerIDB() {
       return new Promise((resolve, reject) => {
-        if (!window.indexedDB) return reject(new Error('IndexedDB not supported'));
-        const req = indexedDB.open(IDB_DB_NAME, 2);
-        req.onupgradeneeded = e => {
-          const db = e.target.result;
+        if (typeof indexedDB === 'undefined') {
+          reject(new Error('IndexedDB not supported'));
+          return;
+        }
+        const req = indexedDB.open(IDB_DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
           if (!db.objectStoreNames.contains(IDB_STORE_NAME)) {
             db.createObjectStore(IDB_STORE_NAME);
           }
         };
-        req.onsuccess = e => resolve(e.target.result);
-        req.onerror = e => reject(e.target.error);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
       });
     }
 
-    async function saveToIndexedDB(serialized) {
+    async function saveToIndexedDB(stateObj) {
       try {
-        const db = await openTripleLockDB();
-        if (!db.objectStoreNames.contains(IDB_STORE_NAME)) return;
+        const db = await openPlannerIDB();
         await new Promise((resolve, reject) => {
           const tx = db.transaction(IDB_STORE_NAME, 'readwrite');
-          tx.objectStore(IDB_STORE_NAME).put(serialized, STORAGE_KEY);
+          tx.objectStore(IDB_STORE_NAME).put(JSON.stringify(stateObj), STORAGE_KEY);
           tx.oncomplete = () => resolve();
-          tx.onerror = e => reject(e.target.error);
+          tx.onerror = () => reject(tx.error);
         });
       } catch (e) {
-        console.warn('IndexedDB 저장 생략:', e);
+        // IndexedDB 실패 시 무시 (localStorage 우선)
       }
     }
 
@@ -841,60 +905,36 @@
       try {
         const hasLocal = !!localStorage.getItem(STORAGE_KEY);
         if (hasLocal) return;
-        const db = await openTripleLockDB();
-        if (!db.objectStoreNames.contains(IDB_STORE_NAME)) return;
+        const db = await openPlannerIDB();
         const raw = await new Promise((resolve, reject) => {
           const tx = db.transaction(IDB_STORE_NAME, 'readonly');
           const req = tx.objectStore(IDB_STORE_NAME).get(STORAGE_KEY);
           req.onsuccess = () => resolve(req.result);
-          req.onerror = e => reject(e.target.error);
+          req.onerror = () => reject(req.error);
         });
-        if (raw && typeof raw === 'string' && raw.startsWith('{')) {
+        if (raw) {
           appState = mergePlannerState(JSON.parse(raw));
           window.appState = appState;
-          localStorage.setItem(STORAGE_KEY, raw);
-          window.name = raw;
-          updateLockHintUI();
+          saveLocalOnlyState();
           renderAll();
-          if (appState.activeTab === 'village') rebuildVillageCreatures();
-          showToast('🔒 로컬 백업 저장소에서 기존 학습 데이터를 복구했어요!', 'success');
         }
       } catch (e) {
-        console.warn('IndexedDB 복구 확인 생략:', e);
+        // 복원 불가 시 무시
       }
     }
-
-    let appState = loadInitialState();
-    window.appState = appState;
-    window.normalizeChildState = normalizeChildState;
-    window.mergePlannerState = mergePlannerState;
-
-    const MAX_STAGE_CREATURES = 24;
-    const DEX_PAGE_SIZE = 18;
-    const dexUiState = {
-      search: '',
-      onlyFavorites: false,
-      sortBy: 'recent',
-      page: 1,
-      stageSeed: 0
-    };
 
     function saveLocalOnlyState() {
       try {
-        window.appState = appState;
-        const serialized = JSON.stringify(appState);
-        localStorage.setItem(STORAGE_KEY, serialized);
-        window.name = serialized;
-        saveToIndexedDB(serialized);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
       } catch (e) {
-        console.warn('로컬 저장 중 오류가 발생했습니다.', e);
+        console.warn('로컬 저장 오류:', e);
       }
+      saveToIndexedDB(appState);
     }
-    window.saveLocalOnlyState = saveLocalOnlyState;
 
-    function saveState(scope = 'child') {
-      const cid = appState.activeChild;
-      if (appState.children?.[cid]) {
+    function saveState(scope = 'child', targetChildId = null) {
+      const cid = targetChildId || appState.activeChild;
+      if (scope === 'child' && appState.children?.[cid]) {
         appState.children[cid].lastModifiedAt = Date.now();
       }
       saveLocalOnlyState();
@@ -903,122 +943,122 @@
       }
     }
 
+    window.saveLocalOnlyState = saveLocalOnlyState;
+    window.saveState = saveState;
+
+    let toastTimer = null;
+    function showToast(message, type = 'info') {
+      const box = document.getElementById('toast-box');
+      if (!box) return;
+      const styles = {
+        success: 'rounded-2xl px-4 py-3 text-sm sm:text-base font-bold border shadow-sm bg-emerald-50 text-emerald-900 border-emerald-200',
+        warn: 'rounded-2xl px-4 py-3 text-sm sm:text-base font-bold border shadow-sm bg-amber-50 text-amber-900 border-amber-200',
+        info: 'rounded-2xl px-4 py-3 text-sm sm:text-base font-bold border shadow-sm bg-indigo-50 text-indigo-900 border-indigo-200'
+      };
+      box.className = styles[type] || styles.info;
+      box.textContent = message;
+      box.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.add('hidden');
+      }, 3600);
+    }
+
     function exportBackupFile() {
       try {
-        saveLocalOnlyState();
-        const serialized = JSON.stringify(appState, null, 2);
-        const blob = new Blob([serialized], { type: 'application/json;charset=utf-8' });
+        const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `우리가족_학습성장플래너_백업_${getTodayISO()}.json`;
+        a.download = `family_growth_planner_${getTodayISO()}.json`;
         document.body.appendChild(a);
         a.click();
-        document.body.removeChild(a);
+        a.remove();
         URL.revokeObjectURL(url);
-        showToast('💾 전체 학습·독서·마을 백업 파일을 다운로드했어요!', 'success');
+        showToast('💾 백업 파일을 다운로드했어요!', 'success');
       } catch (e) {
         showToast('백업 파일 생성 중 오류가 발생했어요.', 'warn');
       }
     }
 
     function importBackupFile(event) {
-      const file = event.target?.files?.[0];
+      const file = event?.target?.files?.[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = e => {
+      reader.onload = () => {
         try {
-          const text = String(e.target?.result || '');
-          const parsed = JSON.parse(text);
-          if (!parsed || !parsed.children) {
-            showToast('올바른 플래너 백업 파일이 아니에요.', 'warn');
-            return;
-          }
+          const parsed = JSON.parse(String(reader.result || '{}'));
           appState = mergePlannerState(parsed);
+          window.appState = appState;
           saveState('all');
-          updateLockHintUI();
           renderAll();
-          if (appState.activeTab === 'village') {
-            updateVillageTheme();
-            rebuildVillageCreatures();
-          }
-          showToast('📂 백업 파일에서 모든 데이터를 안전하게 복원했어요!', 'success');
-        } catch (err) {
-          showToast('백업 파일을 읽는 중 오류가 발생했어요.', 'warn');
-        } finally {
-          event.target.value = '';
+          if (appState.activeTab === 'village') rebuildVillageCreatures();
+          showToast('📂 백업 파일에서 기록을 성공적으로 복원했어요!', 'success');
+        } catch (e) {
+          showToast('올바른 백업 JSON 파일이 아니에요.', 'warn');
         }
+        event.target.value = '';
       };
       reader.readAsText(file);
     }
 
     const SPECIES_LIST = [
-      { id: 'bear', name: '곰돌이', emoji: '🧸', zone: 'forest', color: 0xd97706, lines: ['꿀처럼 달콤한 하루야! 🍯', '오늘도 약속 씩씩하게 지키자!', '포근한 곰돌이 포옹 발사!'] },
-      { id: 'fox', name: '여우', emoji: '🦊', zone: 'forest', color: 0xea580c, lines: ['반짝반짝 지혜가 솟아난다! ✨', '책 읽는 모습이 정말 멋져!', '꼬리 살랑살랑~ 같이 놀자!'] },
-      { id: 'rabbit', name: '토끼', emoji: '🐰', zone: 'forest', color: 0xf472b6, lines: ['깡총깡총! 기분이 날아갈 것 같아!', '귀 쫑긋! 오늘 무슨 재미난 일 있었어?', '최고야 최고! 폴짝폴짝!'] },
-      { id: 'owl', name: '부엉이', emoji: '🦉', zone: 'forest', color: 0x92400e, lines: ['부엉부엉~ 척척박사가 되어가는구나!', '오늘 읽은 책 이야기 들려줘!', '밤하늘 별처럼 반짝이는 실력!'] },
-      { id: 'deer', name: '사슴', emoji: '🦌', zone: 'forest', color: 0xb45309, lines: ['숲속의 바람이 응원하고 있어! 🌿', '차근차근 해내는 네가 자랑스러워!', '멋진 뿔처럼 쑥쑥 자라자!'] },
-      { id: 'butterfly', name: '나비', emoji: '🦋', zone: 'forest', color: 0x38bdf8, lines: ['팔랑팔랑~ 꽃향기 가득한 하루!', '가볍고 즐겁게 미션 클리어!', '무지개 날개로 하늘 높이!'] },
-      { id: 'bee', name: '꿀벌', emoji: '🐝', zone: 'forest', color: 0xfacc15, lines: ['윙윙~ 부지런한 네가 제일 멋져!', '별 모으기 대작전 성공 예감!', '달콤한 칭찬 도장 가자~!'] },
-      { id: 'hedgehog', name: '고슴도치', emoji: '🦔', zone: 'forest', color: 0x78350f, lines: ['데굴데굴~ 오늘도 한 걸음 더!', '작지만 단단한 용기 파워!', '반가워! 나랑 같이 산책할래?'] },
-      { id: 'squirrel', name: '다람쥐', emoji: '🐿️', zone: 'forest', color: 0xc2410c, lines: ['도토리처럼 별을 차곡차곡 모으자!', '볼빵빵 행복 충전 완료! 🌰', '재빠르게 척척 해내버렸네!'] },
-      { id: 'whale', name: '고래', emoji: '🐋', zone: 'beach', color: 0x2563eb, lines: ['푸우~! 시원한 물줄기 발사! 💦', '바다처럼 넓은 마음을 가진 친구!', '첨벙첨벙! 오늘도 신나는 모험!'] },
-      { id: 'dolphin', name: '돌고래', emoji: '🐬', zone: 'beach', color: 0x0ea5e9, lines: ['끼이이익~ 점프 개인기 보여줄게!', '파도를 타고 씽씽 달려보자!', '너와 함께라면 매일매일이 축제야!'] },
-      { id: 'shark', name: '상어', emoji: '🦈', zone: 'beach', color: 0x64748b, lines: ['어흥! 어려운 문제도 한입에 냠냠!', '바다의 수호자가 응원한다!', '씩씩하고 용감하게 전진!'] },
-      { id: 'turtle', name: '거북이', emoji: '🐢', zone: 'beach', color: 0x16a34a, lines: ['느려도 괜찮아, 끝까지 해내는 게 최고!', '엉금엉금 꾸준함의 챔피언!', '단단한 등껍질처럼 믿음직해!'] },
-      { id: 'octopus', name: '문어', emoji: '🐙', zone: 'beach', color: 0xe11d48, lines: ['다리 여섯 개로 박수 짝짝짝! 👏', '흐물흐물 신나는 문어 댄스!', '아이디어가 샘솟는 천재 친구!'] },
-      { id: 'crab', name: '게', emoji: '🦀', zone: 'beach', color: 0xef4444, lines: ['집게발 찰칵찰칵! 파이팅! ✌️', '옆으로 총총총~ 신나는 발걸음!', '해변에서 같이 보물찾기 하자!'] },
-      { id: 'penguin', name: '펭귄', emoji: '🐧', zone: 'beach', color: 0x1e293b, lines: ['뒤뚱뒤뚱~ 반가워 친구야!', '시원한 얼음 미끄럼틀 타러 가자!', '오늘도 정말 수고 많았어!'] },
-      { id: 'seal', name: '물범', emoji: '🦭', zone: 'beach', color: 0x94a3b8, lines: ['짝짝짝! 물범 박수 받으세요~!', '햇살 아래 뒹굴뒹굴 기분 최고!', '넌 언제나 우리의 자랑이야!'] },
-      { id: 'flamingo', name: '플라밍고', emoji: '🦩', zone: 'beach', color: 0xfb7185, lines: ['우아하게 한 발로 균형 잡기!', '핑크빛 행운이 가득할 거야! ✨', '멋진 자세로 오늘도 완벽 클리어!'] },
-      { id: 'spacecat', name: '우주 고양이', emoji: '🐱', zone: 'space', color: 0x8b5cf6, lines: ['야옹~ 은하수 너머까지 점프! 🚀', '우주 헬멧 쓰고 별을 모으자!', '골골송 부르며 응원 중이야옹~'] },
-      { id: 'robot', name: '메카봇', emoji: '🤖', zone: 'space', color: 0x06b6d4, lines: ['삐빅! 학습 에너지 100% 충전!', '임무 완수 확인! 최고 등급 부여!', '띠리리~ 로봇 댄스 가동합니다!'] },
-      { id: 'ufo', name: 'UFO', emoji: '🛸', zone: 'space', color: 0xa855f7, lines: ['위잉위잉~ 별빛 에너지 수신 중!', '우주 친구들이 박수를 보내고 있어!', '반짝반짝 빛나는 오늘의 주인공!'] },
-      { id: 'rocket', name: '로켓', emoji: '🚀', zone: 'space', color: 0xf97316, lines: ['3, 2, 1 발사! 실력이 우주로 쑥쑥!', '불꽃 추진력으로 목표 달성!', '별나라까지 함께 날아가자!'] },
-      { id: 'trex', name: '티라노', emoji: '🦖', zone: 'space', color: 0x22c55e, lines: ['크아앙! 공룡 파워로 뭐든 해낸다!', '쿵쿵쿵! 씩씩한 발걸음 최고!', '오늘의 챔피언은 바로 너야!'] },
-      { id: 'brachio', name: '브라키오', emoji: '🦕', zone: 'space', color: 0x14b8a6, lines: ['긴 목으로 저 멀리 꿈을 바라보자!', '구름 위까지 닿을 만큼 성장했네!', '다정하고 든든한 공룡 친구야!'] },
-      { id: 'alien', name: '에일리언', emoji: '👾', zone: 'space', color: 0x84cc16, lines: ['삐뽀삐뽀~ 지구 어린이 정말 대단해!', '신기하고 재미난 상상이 가득!', '우주 최고 모범생으로 임명합니다!'] },
-      { id: 'eagle', name: '독수리', emoji: '🦅', zone: 'space', color: 0x7c2d12, lines: ['넓은 날개를 펴고 높이 날아오르자!', '매서운 집중력으로 단숨에 해결!', '하늘 끝까지 응원할게!'] },
-      { id: 'bat', name: '박쥐', emoji: '🦇', zone: 'space', color: 0x6d28d9, lines: ['펄럭펄럭~ 밤하늘의 신비한 친구!', '어려운 수수께끼도 척척 풀어내네!', '멋진 공중제비 한 바퀴 휙!'] },
-      { id: 'unicorn', name: '유니콘', emoji: '🦄', zone: 'candy', color: 0xec4899, lines: ['황금 뿔에서 무지개 마법이 반짝! 🌈', '꿈꾸는 대로 이루어질 거야!', '캔디 성의 축복을 너에게 줄게!'] },
-      { id: 'lion', name: '사자', emoji: '🦁', zone: 'candy', color: 0xf59e0b, lines: ['어흥! 용기 백배 백수의 왕!', '당당하고 씩씩한 모습이 멋져!', '오늘도 왕관 쓸 자격 충분해! 👑'] },
-      { id: 'elephant', name: '코끼리', emoji: '🐘', zone: 'candy', color: 0x60a5fa, lines: ['뿌우우~! 코로 축하 나팔 불어줄게!', '기억력 쑥쑥! 배운 걸 쏙쏙 저장!', '든든한 코끼리가 항상 곁에 있어!'] },
-      { id: 'swan', name: '백조', emoji: '🦢', zone: 'candy', color: 0xf8fafc, lines: ['호수 위를 미끄러지듯 우아하게!', '마음이 예쁜 너에게 박수를 보내!', '하얀 깃털처럼 빛나는 하루 보내!'] },
-      { id: 'chick', name: '병아리', emoji: '🐤', zone: 'candy', color: 0xfde047, lines: ['삐약삐약! 오늘도 기운 넘치게 출발!', '작은 노력이 모여 큰 별이 돼요!', '귀여운 병아리 응원단 출동!'] },
-      { id: 'panda', name: '판다', emoji: '🐼', zone: 'candy', color: 0x334155, lines: ['대나무 아삭아삭~ 책 읽기도 아삭아삭!', '데굴데굴 구르기 개인기 보여줄까?', '언제 봐도 사랑스러운 우리 친구!'] },
-      { id: 'koala', name: '코알라', emoji: '🐨', zone: 'candy', color: 0x9ca3af, lines: ['유칼립투스 잎처럼 상쾌한 기분!', '꼭 안아주고 싶을 만큼 기특해!', '편안하고 즐겁게 성장하자!'] },
-      { id: 'alpaca', name: '알파카', emoji: '🦙', zone: 'candy', color: 0xfde68a, lines: ['폭신폭신 구름 같은 알파카 인사!', '긴 목 빼고 칭찬 도장 기다리는 중!', '오늘 하루도 정말 반짝였어!'] },
-      { id: 'dragon', name: '드래곤', emoji: '🐉', zone: 'candy', color: 0xdc2626, lines: ['화르르! 열정 불꽃이 타오른다! 🔥', '전설의 드래곤이 너의 성장을 축하해!', '하늘을 가르는 멋진 날갯짓!'] }
+      { id: 'bear', name: '아기곰', emoji: '🐻', zone: 'forest', color: 0xb45309, lines: ['꿀처럼 달콤한 하루야!', '오늘도 씩씩하게 해냈구나!', '숲속 산책 같이 갈래?'] },
+      { id: 'fox', name: '여우', emoji: '🦊', zone: 'forest', color: 0xf97316, lines: ['반짝반짝 멋진 아이디어네!', '너랑 노는 게 제일 재미있어!', '오늘 목표도 거뜬하지!'] },
+      { id: 'rabbit', name: '토끼', emoji: '🐰', zone: 'forest', color: 0xf472b6, lines: ['깡충깡충! 기분이 최고야!', '책 읽는 모습이 정말 멋져!', '오늘도 힘내자 파이팅!'] },
+      { id: 'owl', name: '부엉이', emoji: '🦉', zone: 'forest', color: 0x7c3aed, lines: ['지혜가 쑥쑥 자라고 있어!', '책을 읽으면 세상이 넓어져!', '호호~ 정말 대단한걸!'] },
+      { id: 'deer', name: '아기사슴', emoji: '🦌', zone: 'forest', color: 0xd97706, lines: ['초록 숲의 바람이 상쾌해!', '차근차근 해내는 네가 자랑스러워!', '우리 함께 달려보자!'] },
+      { id: 'butterfly', name: '나비', emoji: '🦋', zone: 'forest', color: 0x38bdf8, lines: ['팔랑팔랑~ 꽃향기가 나요!', '작은 습관이 큰 날개가 돼!', '오늘도 반짝반짝 빛나네!'] },
+      { id: 'bee', name: '꿀벌', emoji: '🐝', zone: 'forest', color: 0xfacc15, lines: ['윙윙~ 부지런한 네가 최고야!', '별이 차곡차곡 모이고 있어!', '달콤한 칭찬 도장 받자!'] },
+      { id: 'hedgehog', name: '고슴도치', emoji: '🦔', zone: 'forest', color: 0x92400e, lines: ['데굴데굴~ 오늘도 신나!', '조금씩 꾸준히 하면 다 돼!', '너는 정말 멋진 친구야!'] },
+      { id: 'squirrel', name: '다람쥐', emoji: '🐿️', zone: 'forest', color: 0xc2410c, lines: ['도토리처럼 별을 모아보자!', '오독오독 책 읽는 시간 최고!', '신나는 모험을 떠나자!'] },
+      { id: 'whale', name: '대왕고래', emoji: '🐳', zone: 'beach', color: 0x0284c7, lines: ['푸우~! 시원한 물줄기 발사!', '바다처럼 넓은 마음을 가졌구나!', '오늘도 최고로 멋져!'] },
+      { id: 'dolphin', name: '돌고래', emoji: '🐬', zone: 'beach', color: 0x38bdf8, lines: ['끼이익~ 파도타기 함께할래?', '점프 점프! 신나는 하루야!', '네가 와서 바다가 더 반짝여!'] },
+      { id: 'shark', name: '아기상어', emoji: '🦈', zone: 'beach', color: 0x475569, lines: ['뚜루루뚜루~ 용감하게 도전!', '어떤 과제든 척척 해내지!', '바다의 수호자가 응원할게!'] },
+      { id: 'turtle', name: '바다거북', emoji: '🐢', zone: 'beach', color: 0x16a34a, lines: ['느려도 끝까지 가면 꼭 이겨!', '매일매일 하는 힘이 제일 세단다!', '햇살 따뜻한 해변이 좋아!'] },
+      { id: 'octopus', name: '문어', emoji: '🐙', zone: 'beach', color: 0xec4899, lines: ['여덟 개 다리로 박수 짝짝짝!', '재미있는 이야기가 가득해!', '오늘도 즐겁게 화이팅!'] },
+      { id: 'crab', name: '꽃게', emoji: '🦀', zone: 'beach', color: 0xef4444, lines: ['집게발로 별을 꽉 잡았어!', '모래사장에서 춤추자!', '씩씩한 네 모습이 최고야!'] },
+      { id: 'penguin', name: '펭귄', emoji: '🐧', zone: 'beach', color: 0x1e293b, lines: ['뒤뚱뒤뚱~ 반가워 친구야!', '시원한 바닷바람이 불어와!', '오늘도 약속 성공 축하해!'] },
+      { id: 'seal', name: '물범', emoji: '🦭', zone: 'beach', color: 0x94a3b8, lines: ['짝짝짝! 물개 박수 보낼게!', '둥실둥실 파도 위가 좋아!', '너와 함께라면 언제나 행복해!'] },
+      { id: 'flamingo', name: '홍학', emoji: '🦩', zone: 'beach', color: 0xf43f5e, lines: ['우아하게 한 발로 서기!', '분홍빛 행운이 가득할 거야!', '오늘 하루도 멋지게 빛나자!'] },
+      { id: 'spacecat', name: '우주고양이', emoji: '🐱', zone: 'space', color: 0x818cf8, lines: ['야옹~ 별빛 은하수를 여행하자!', '네 노력이 별처럼 반짝여!', '우주 최고 멋진 탐험가야!'] },
+      { id: 'robot', name: '우주로봇', emoji: '🤖', zone: 'space', color: 0x64748b, lines: ['삐빅! 오늘의 성실함 100점!', '데이터 분석 결과: 넌 천재야!', '다음 미션도 함께 완수하자!'] },
+      { id: 'ufo', name: '반짝UFO', emoji: '🛸', zone: 'space', color: 0xa855f7, lines: ['위잉~ 별빛 에너지를 충전 중!', '은하계에서 제일 성실한 친구!', '신비로운 우주로 출발!'] },
+      { id: 'rocket', name: '로켓', emoji: '🚀', zone: 'space', color: 0xef4444, lines: ['3, 2, 1 발사! 꿈을 향해 날자!', '실력이 우주 끝까지 쑥쑥!', '오늘도 최고 속도로 성장 중!'] },
+      { id: 'trex', name: '티라노', emoji: '🦖', zone: 'space', color: 0x15803d, lines: ['크아앙! 용기 백배 공룡 파워!', '어려운 문제도 한입에 냠냠!', '네가 있어서 정말 든든해!'] },
+      { id: 'brachio', name: '브라키오', emoji: '🦕', zone: 'space', color: 0x0d9488, lines: ['긴 목으로 저 멀리 별을 봐!', '착하고 성실한 네가 제일 좋아!', '천천히 높게 자라나는 중이야!'] },
+      { id: 'alien', name: '별빛외계인', emoji: '👾', zone: 'space', color: 0x22c55e, lines: ['삐리삐리~ 지구 친구 안녕!', '독서와 일기는 최고의 에너지야!', '함께 놀아서 정말 신나!'] },
+      { id: 'eagle', name: '독수리', emoji: '🦅', zone: 'space', color: 0x92400e, lines: ['하늘 높이 날아올라 보자!', '날카로운 집중력이 대단해!', '오늘의 주인공은 바로 너야!'] },
+      { id: 'bat', name: '별박쥐', emoji: '🦇', zone: 'space', color: 0x4c1d95, lines: ['밤하늘의 별빛을 모아왔어!', '호기심 가득한 눈빛이 멋져!', '신나는 모험이 기다리고 있어!'] },
+      { id: 'unicorn', name: '유니콘', emoji: '🦄', zone: 'candy', color: 0xec4899, lines: ['무지갯빛 마법으로 응원할게!', '꿈꾸는 대로 모두 이루어질 거야!', '반짝이는 별을 모아줘서 고마워!'] },
+      { id: 'dragon', name: '아기드래곤', emoji: '🐉', zone: 'candy', color: 0x10b981, lines: ['화르르~ 열정 가득한 하루야!', '날개를 펴고 멋지게 도전하자!', '언제나 네 편이 되어줄게!'] },
+      { id: 'lion', name: '아기사자', emoji: '🦁', zone: 'candy', color: 0xf59e0b, lines: ['어흥! 씩씩하고 당당한 왕자님!', '스스로 해내는 모습이 최고야!', '오늘도 용감하게 앞으로!'] },
+      { id: 'elephant', name: '코끼리', emoji: '🐘', zone: 'candy', color: 0x60a5fa, lines: ['뿌우~! 커다란 행운을 불어줄게!', '기억력이 쑥쑥 좋아지고 있어!', '든든한 친구가 되어줄게!'] },
+      { id: 'swan', name: '백조', emoji: '🦢', zone: 'candy', color: 0xf8fafc, lines: ['호수 위를 우아하게 헤엄쳐요!', '마음이 예쁜 네가 정말 좋아!', '오늘도 평화롭고 즐거운 하루!'] },
+      { id: 'chick', name: '병아리', emoji: '🐤', zone: 'candy', color: 0xfde047, lines: ['삐약삐약! 작은 발걸음이 모여 큰 꿈이 돼!', '귀여운 응원 에너지를 받아라!', '오늘도 파이팅 삐약!'] },
+      { id: 'panda', name: '판다', emoji: '🐼', zone: 'candy', color: 0x334155, lines: ['대나무처럼 곧고 튼튼하게 자라자!', '데굴데굴 구르며 신나게 놀자!', '오늘도 참 잘했어!'] },
+      { id: 'koala', name: '코알라', emoji: '🐨', zone: 'candy', color: 0x94a3b8, lines: ['포근포근~ 따뜻한 칭찬을 보낼게!', '차분하게 집중하는 모습이 멋져!', '언제나 너를 응원하고 있어!'] },
+      { id: 'alpaca', name: '알파카', emoji: '🦙', zone: 'candy', color: 0xfbbf24, lines: ['폭신폭신 구름 같은 기분이야!', '오늘 일기에는 어떤 이야기가 있을까?', '즐거운 하루 보내자!'] }
     ];
 
-    const ATTRIBUTES = ['무지개', '다이아', '불꽃', '얼음', '번개', '달빛', '황금', '은하수', '솜사탕', '별빛', '바람', '산호', '크리스탈', '오로라', '사탕', '마법', '태양', '구름', '에메랄드', '루비', '사파이어', '진주', '초코', '딸기'];
-    const TRAITS = ['용감한', '똑똑한', '다정한', '반짝이는', '든든한', '날쌘', '명랑한', '신비한', '상냥한', '씩씩한', '행복한', '포근한', '호기심많은', '재빠른', '슬기로운', '씩씩하고멋진'];
+    const ATTRIBUTES = ['무지개', '별빛', '햇살', '달빛', '구름', '보석', '바람', '꽃잎', '은하수', '황금'];
+    const TRAITS = ['용감한', '지혜로운', '명랑한', '다정한', '호기심 많은', '씩씩한', '반짝이는', '부지런한', '행복한', '든든한'];
 
-    function showToast(msg, type = 'info') {
-      const box = document.getElementById('toast-box');
-      if (!box) return;
-      const palette = {
-        info: 'bg-indigo-50 text-indigo-800 border-indigo-200',
-        success: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-        warn: 'bg-amber-50 text-amber-800 border-amber-200'
-      };
-      box.className = `rounded-2xl px-4 py-3 text-sm sm:text-base font-bold border shadow-sm ${palette[type] || palette.info}`;
-      box.textContent = msg;
-      box.classList.remove('hidden');
-      clearTimeout(showToast._timer);
-      showToast._timer = setTimeout(() => {
-        box.classList.add('hidden');
-      }, 2800);
-    }
-
-    function getActiveChild() {
-      return appState.children[appState.activeChild] || appState.children.changhyun;
-    }
-
+    const dexUiState = {
+      search: '',
+      onlyFavorites: false,
+      sortBy: 'recent',
+      page: 1,
+      stageSeed: 0
+    };
+    const DEX_PAGE_SIZE = 9;
+    const MAX_STAGE_CREATURES = 14;
     // =========================================================================
-    // 2. 가족 비밀번호(입장 코드) 잠금 및 변경 로직
+    // 2. 가족 비밀번호(입장 코드) 잠금 및 사용자 선택 로직
     // =========================================================================
     const SESSION_UNLOCK_KEY = 'FAMILY_PLANNER_SESSION_UNLOCKED_v1';
+    const SESSION_CHILD_SELECTED_KEY = 'FAMILY_PLANNER_CHILD_SELECTED_v1';
+    let pendingSwitchChildId = null;
 
     function updateLockHintUI() {
       const hint = document.getElementById('lock-default-hint');
@@ -1030,6 +1070,7 @@
       const overlay = document.getElementById('family-lock-overlay');
       const input = document.getElementById('lock-passcode-input');
       const err = document.getElementById('lock-error-msg');
+      hideChildPickerOverlay();
       updateLockHintUI();
       if (input) input.value = '';
       if (err) err.classList.add('hidden');
@@ -1039,6 +1080,45 @@
     function hideLockScreen() {
       const overlay = document.getElementById('family-lock-overlay');
       if (overlay) overlay.classList.add('hidden');
+    }
+
+    function openChildPickerOverlay() {
+      const overlay = document.getElementById('child-picker-overlay');
+      if (!overlay) return;
+      ['changhyun', 'donghyun'].forEach(cid => {
+        const cData = appState.children?.[cid];
+        const cfg = CHILD_CONFIGS[cid];
+        const avatarEl = document.getElementById(`picker-avatar-${cid}`);
+        const infoEl = document.getElementById(`picker-info-${cid}`);
+        const emoji = cData?.partner?.emoji || cfg.partnerDefault.emoji;
+        const pName = cData?.partner?.name || cfg.partnerDefault.name;
+        const stars = cData?.stars || 0;
+        if (avatarEl) avatarEl.textContent = emoji;
+        if (infoEl) infoEl.textContent = `단짝 ${pName} · ⭐ ${stars}개`;
+      });
+      overlay.classList.remove('hidden');
+    }
+
+    function hideChildPickerOverlay() {
+      const overlay = document.getElementById('child-picker-overlay');
+      if (overlay) overlay.classList.add('hidden');
+    }
+
+    function enterChildJournal(childId) {
+      if (!CHILD_CONFIGS[childId]) return;
+      appState.activeChild = childId;
+      appState.activeDate = getTodayISO();
+      try {
+        sessionStorage.setItem(SESSION_CHILD_SELECTED_KEY, childId);
+      } catch (e) {}
+      hideChildPickerOverlay();
+      saveLocalOnlyState();
+      renderAll();
+      if (appState.activeTab === 'village') {
+        rebuildVillageCreatures();
+      }
+      const icon = childId === 'changhyun' ? '👦' : '🧒';
+      showToast(`${icon} ${CHILD_CONFIGS[childId].name}의 기록장으로 입장했어요!`, 'success');
     }
 
     function pressKeypad(digit) {
@@ -1071,9 +1151,10 @@
       if (typed === expected) {
         try {
           sessionStorage.setItem(SESSION_UNLOCK_KEY, '1');
+          sessionStorage.removeItem(SESSION_CHILD_SELECTED_KEY);
         } catch (e) {}
         hideLockScreen();
-        showToast('🌟 환영해요! 우리 가족 플래너에 입장했어요.', 'success');
+        openChildPickerOverlay();
       } else {
         if (err) err.classList.remove('hidden');
         if (input) {
@@ -1086,6 +1167,7 @@
     function lockPlanner() {
       try {
         sessionStorage.removeItem(SESSION_UNLOCK_KEY);
+        sessionStorage.removeItem(SESSION_CHILD_SELECTED_KEY);
       } catch (e) {}
       showLockScreen();
     }
@@ -2847,12 +2929,41 @@
 
     function selectChild(childId) {
       if (!CHILD_CONFIGS[childId]) return;
-      appState.activeChild = childId;
+      if (appState.activeChild === childId) return;
+      pendingSwitchChildId = childId;
+      const modal = document.getElementById('switch-child-confirm-modal');
+      const titleEl = document.getElementById('switch-child-confirm-title');
+      const descEl = document.getElementById('switch-child-confirm-desc');
+      const curName = CHILD_CONFIGS[appState.activeChild]?.name || '현재';
+      const nextName = CHILD_CONFIGS[childId]?.name || '';
+      if (titleEl) titleEl.textContent = `${nextName} 기록장으로 바꿀까요?`;
+      if (descEl) {
+        descEl.innerHTML = `지금은 <strong>${escapeHtml(curName)}</strong> 기록장이에요.<br/><strong>${escapeHtml(nextName)}</strong> 본인이 맞다면 확인을 눌러주세요!`;
+      }
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeSwitchChildConfirm() {
+      pendingSwitchChildId = null;
+      const modal = document.getElementById('switch-child-confirm-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function confirmSwitchChild() {
+      const targetId = pendingSwitchChildId;
+      closeSwitchChildConfirm();
+      if (!targetId || !CHILD_CONFIGS[targetId]) return;
+      appState.activeChild = targetId;
+      try {
+        sessionStorage.setItem(SESSION_CHILD_SELECTED_KEY, targetId);
+      } catch (e) {}
       saveLocalOnlyState();
       renderAll();
       if (appState.activeTab === 'village') {
         rebuildVillageCreatures();
       }
+      const icon = targetId === 'changhyun' ? '👦' : '🧒';
+      showToast(`${icon} ${CHILD_CONFIGS[targetId].name} 기록장으로 전환했어요!`, 'info');
     }
 
     function onDateChange(newDate) {
@@ -3847,13 +3958,32 @@
 
       const chBtn = document.getElementById('child-btn-changhyun');
       const dhBtn = document.getElementById('child-btn-donghyun');
+      const headerCard = document.getElementById('active-child-header-card');
+      const activeBanner = document.getElementById('active-child-banner');
+      const isChanghyun = appState.activeChild === 'changhyun';
+
       if (chBtn && dhBtn) {
-        chBtn.className = appState.activeChild === 'changhyun'
+        chBtn.className = isChanghyun
           ? 'px-4 py-2.5 rounded-xl text-sm sm:text-base font-extrabold bg-indigo-600 text-white shadow transition'
           : 'px-4 py-2.5 rounded-xl text-sm sm:text-base font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
-        dhBtn.className = appState.activeChild === 'donghyun'
-          ? 'px-4 py-2.5 rounded-xl text-sm sm:text-base font-extrabold bg-indigo-600 text-white shadow transition'
+        dhBtn.className = !isChanghyun
+          ? 'px-4 py-2.5 rounded-xl text-sm sm:text-base font-extrabold bg-emerald-600 text-white shadow transition'
           : 'px-4 py-2.5 rounded-xl text-sm sm:text-base font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200 transition';
+      }
+
+      if (headerCard) {
+        headerCard.className = isChanghyun
+          ? 'bg-white/95 backdrop-blur rounded-2xl shadow-sm border-2 border-indigo-300 p-3.5 sm:p-4 space-y-2.5'
+          : 'bg-white/95 backdrop-blur rounded-2xl shadow-sm border-2 border-emerald-300 p-3.5 sm:p-4 space-y-2.5';
+      }
+
+      if (activeBanner) {
+        activeBanner.className = isChanghyun
+          ? 'px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-950 border border-indigo-200 text-sm sm:text-base font-extrabold flex items-center justify-between gap-2'
+          : 'px-3.5 py-2 rounded-xl bg-emerald-50 text-emerald-950 border border-emerald-200 text-sm sm:text-base font-extrabold flex items-center justify-between gap-2';
+        activeBanner.innerHTML = isChanghyun
+          ? `<span>👦 지금 <strong>이창현</strong>의 기록장을 사용 중이에요! (파란색 테마)</span>`
+          : `<span>🧒 지금 <strong>이동현</strong>의 기록장을 사용 중이에요! (초록색 테마)</span>`;
       }
 
       const partnerLv = Math.max(child.partner?.level || 1, 1 + Math.floor((child.stars || 0) / 10));
@@ -4308,6 +4438,13 @@
       try {
         if (sessionStorage.getItem(SESSION_UNLOCK_KEY) === '1') {
           hideLockScreen();
+          const chosenChild = sessionStorage.getItem(SESSION_CHILD_SELECTED_KEY);
+          if (chosenChild && CHILD_CONFIGS[chosenChild]) {
+            appState.activeChild = chosenChild;
+            hideChildPickerOverlay();
+          } else {
+            openChildPickerOverlay();
+          }
         } else {
           showLockScreen();
         }

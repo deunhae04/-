@@ -431,9 +431,14 @@
             <h2 class="font-display text-xl sm:text-2xl font-extrabold text-slate-900">🏆 엄마 아빠 칭찬 도장</h2>
             <p id="praise-count-label" class="text-base sm:text-lg font-extrabold text-rose-600 mt-1">오늘 칭찬 도장: 0개</p>
           </div>
-          <button type="button" onclick="stampPraise()" class="px-5 py-3 rounded-xl text-base sm:text-lg font-extrabold bg-rose-500 hover:bg-rose-600 text-white shadow transition">
-            💮 칭찬 도장 쾅! (+3⭐)
-          </button>
+          <div class="flex items-center gap-2.5">
+            <button type="button" onclick="stampPraise()" class="px-5 py-3 rounded-xl text-base sm:text-lg font-extrabold bg-rose-500 hover:bg-rose-600 text-white shadow transition">
+              💮 칭찬 도장 쾅! (+3⭐)
+            </button>
+            <button type="button" onclick="cancelPraise()" class="px-4 py-3 rounded-xl text-base sm:text-lg font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+              취소
+            </button>
+          </div>
         </div>
         <div id="praise-stamps-board" class="flex flex-wrap items-center gap-3 min-h-[76px] p-3.5 rounded-2xl bg-rose-50/40 border border-dashed border-rose-200"></div>
       </div>
@@ -2244,12 +2249,34 @@
       const child = getActiveChild();
       const dateStr = appState.activeDate;
       if (!child.dailyChecks[dateStr]) child.dailyChecks[dateStr] = {};
+      if (!child.checkTimestamps) child.checkTimestamps = {};
       child.dailyChecks[dateStr].praiseCount = (child.dailyChecks[dateStr].praiseCount || 0) + 1;
+      child.checkTimestamps[`${dateStr}_praiseCount`] = Date.now();
       child.stars = (child.stars || 0) + 3;
       child.starsUpdatedAt = Date.now();
       saveState('child');
       renderAll();
       showToast(`💮 칭찬 도장 쾅! (오늘 ${child.dailyChecks[dateStr].praiseCount}개, +3⭐)`, 'success');
+    }
+
+    function cancelPraise() {
+      const child = getActiveChild();
+      const dateStr = appState.activeDate;
+      if (!child.dailyChecks[dateStr]) child.dailyChecks[dateStr] = {};
+      if (!child.checkTimestamps) child.checkTimestamps = {};
+      const curCount = Number(child.dailyChecks[dateStr].praiseCount || 0);
+      if (curCount <= 0) {
+        showToast('취소할 칭찬 도장이 없어요.', 'info');
+        return;
+      }
+      const nextCount = Math.max(0, curCount - 1);
+      child.dailyChecks[dateStr].praiseCount = nextCount;
+      child.checkTimestamps[`${dateStr}_praiseCount`] = Date.now();
+      child.stars = Math.max(0, (child.stars || 0) - 3);
+      child.starsUpdatedAt = Date.now();
+      saveState('child');
+      renderAll();
+      showToast(`칭찬 도장 1개를 취소했어요. (-3⭐, 현재 ${nextCount}개)`, 'info');
     }
 
     // =========================================================================
@@ -4850,7 +4877,13 @@
             const taskKeys = new Set([...Object.keys(locObj), ...Object.keys(remObj)]);
             taskKeys.forEach(tk => {
               if (tk === 'praiseCount') {
-                mergedDay.praiseCount = Math.max(Number(locObj.praiseCount || 0), Number(remObj.praiseCount || 0));
+                const locTs = localNorm.checkTimestamps?.[`${key}_praiseCount`] || 0;
+                const remTs = remoteNorm.checkTimestamps?.[`${key}_praiseCount`] || 0;
+                if (locTs > 0 || remTs > 0) {
+                  mergedDay.praiseCount = remTs > locTs ? Number(remObj.praiseCount || 0) : Number(locObj.praiseCount || 0);
+                } else {
+                  mergedDay.praiseCount = Math.max(Number(locObj.praiseCount || 0), Number(remObj.praiseCount || 0));
+                }
               } else {
                 const locTs = localNorm.checkTimestamps?.[`${key}_${tk}`] || localNorm.checkTimestamps?.[`${key}__updatedAt`] || 0;
                 const remTs = remoteNorm.checkTimestamps?.[`${key}_${tk}`] || remoteNorm.checkTimestamps?.[`${key}__updatedAt`] || 0;

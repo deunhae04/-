@@ -183,6 +183,15 @@
         <div id="task-settings-daily-rows" class="space-y-2"></div>
       </div>
 
+      <!-- 집안일 필수 3가지 편집 -->
+      <div class="space-y-2.5 bg-teal-50/60 p-4 rounded-2xl border border-teal-100">
+        <div class="flex items-center justify-between gap-2">
+          <h4 class="text-base font-extrabold text-teal-950">🏠 집안일 필수 3가지</h4>
+          <span class="text-xs font-extrabold text-teal-700">각 +1⭐ (고정 3항목)</span>
+        </div>
+        <div id="task-settings-chores-rows" class="space-y-2"></div>
+      </div>
+
       <!-- 요일별 엄마과제 편집 -->
       <div class="space-y-3 bg-purple-50/50 p-4 rounded-2xl border border-purple-100">
         <div class="flex items-center justify-between gap-2">
@@ -343,39 +352,57 @@
       <div class="grid grid-cols-2 gap-2.5 sm:gap-5 items-stretch">
         <!-- 매일 해야 할 약속 -->
         <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200/80 p-3 sm:p-5 flex flex-col justify-between space-y-2.5 sm:space-y-3 min-w-0">
-          <div class="flex flex-wrap items-center justify-between gap-1.5">
-            <h2 class="font-display text-base sm:text-xl font-bold text-slate-800">📌 매일 해야 할 약속</h2>
-            <span class="text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700">월~일 매일 +1⭐</span>
+          <div class="space-y-2.5 sm:space-y-3">
+            <h2 class="font-display text-base sm:text-xl font-bold text-slate-800 truncate">📌 매일 해야 할 약속</h2>
+            <div id="daily-promises-list" class="space-y-1.5 sm:space-y-2"></div>
           </div>
-          <div id="daily-promises-list" class="space-y-2 sm:space-y-2.5"></div>
         </div>
 
         <!-- 요일별 엄마과제 -->
         <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200/80 p-3 sm:p-5 flex flex-col justify-between space-y-2.5 sm:space-y-3 min-w-0">
-          <div class="flex flex-wrap items-center justify-between gap-1.5">
-            <h2 class="font-display text-base sm:text-xl font-bold text-slate-800">🗓️ 요일별 엄마과제</h2>
-            <span id="mom-schedule-badge" class="text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-full bg-purple-50 text-purple-700"></span>
+          <div class="space-y-2.5 sm:space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-1">
+              <h2 class="font-display text-base sm:text-xl font-bold text-slate-800 truncate">🗓️ 요일별 엄마과제</h2>
+              <span id="mom-schedule-badge" class="text-[11px] sm:text-xs font-extrabold px-2 sm:px-3 py-0.5 sm:py-1 rounded-full bg-indigo-50 text-indigo-700"></span>
+            </div>
+            <div id="mom-tasks-list" class="space-y-1.5 sm:space-y-2"></div>
           </div>
-          <div id="mom-tasks-list" class="space-y-2 sm:space-y-2.5"></div>
         </div>
       </div>
 
-      <!-- 스스로 한 일 (최대 7개, 1개당 +1⭐) -->
-      <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 space-y-3.5">
+      <!-- 스스로 한 일 (집안일 필수 3가지 + 추가 최대 4개, 1개당 +1⭐) -->
+      <div class="bg-white/95 rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="font-display text-xl sm:text-2xl font-extrabold text-slate-900">🌱 스스로 한 일</h2>
-            <p class="text-sm sm:text-base font-bold text-slate-600 mt-0.5">스스로 해낸 일을 적고 추가하면 1개마다 별 1개(+1⭐)가 적립돼요! (하루 최대 7개)</p>
+            <h2 class="font-display text-xl sm:text-2xl font-extrabold text-slate-900">🌱 집안일 & 스스로 한 일</h2>
+            <p class="text-sm sm:text-base font-bold text-slate-600 mt-0.5">필수 집안일 3가지와 추가로 스스로 한 일 최대 4가지를 해내면 1개마다 +1⭐가 적립돼요!</p>
           </div>
-          <span id="self-tasks-count-badge" class="text-sm sm:text-base font-extrabold px-3.5 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">0 / 7개</span>
+          <span id="self-tasks-count-badge" class="text-sm sm:text-base font-extrabold px-3.5 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">총 0 / 7개</span>
         </div>
-        <div class="flex flex-col sm:flex-row gap-2.5">
-          <input id="self-task-input" type="text" onkeydown="if(event.key==='Enter'){event.preventDefault();addSelfTask();}" placeholder="예: 책상 정리하기, 줄넘기 100개, 동생 도와주기" class="flex-1 px-4 py-3 rounded-xl border border-slate-200 font-bold text-slate-800 bg-slate-50/60 focus:bg-white focus:border-emerald-400 outline-none" />
-          <button type="button" onclick="addSelfTask()" class="px-5 py-3 rounded-xl text-base sm:text-lg font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition shrink-0">
-            + 추가 (+1⭐)
-          </button>
+
+        <!-- 필수 집안일 3가지 -->
+        <div class="bg-teal-50/60 rounded-2xl p-3.5 sm:p-4 border border-teal-200/80 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm sm:text-base font-extrabold text-teal-950">🏠 필수 집안일 3가지</h3>
+            <span id="chores-count-badge" class="text-xs sm:text-sm font-extrabold px-2.5 py-0.5 rounded-full bg-white text-teal-800 border border-teal-200">0 / 3개 완료</span>
+          </div>
+          <div id="required-chores-list" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
         </div>
-        <div id="self-tasks-list" class="space-y-2"></div>
+
+        <!-- 추가로 한 일 (최대 4개) -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm sm:text-base font-extrabold text-emerald-950">✨ 추가로 스스로 한 일</h3>
+            <span id="extra-self-count-badge" class="text-xs sm:text-sm font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">0 / 4개</span>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <input id="self-task-input" type="text" onkeydown="if(event.key==='Enter'){event.preventDefault();addSelfTask();}" placeholder="예: 줄넘기 100개, 책상 정리하기, 동생 도와주기" class="flex-1 px-4 py-3 rounded-xl border border-slate-200 font-bold text-slate-800 bg-slate-50/60 focus:bg-white focus:border-emerald-400 outline-none" />
+            <button type="button" onclick="addSelfTask()" class="px-5 py-3 rounded-xl text-base sm:text-lg font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition shrink-0">
+              + 추가 (+1⭐)
+            </button>
+          </div>
+          <div id="self-tasks-list" class="space-y-2"></div>
+        </div>
       </div>
 
       <!-- 추가 독서 30분 -->
@@ -560,11 +587,13 @@
             <button type="button" onclick="cheerAllCreatures()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-pink-100 hover:bg-pink-200 text-pink-900 border border-pink-200 transition">
               🎉 다 함께 인사 & 댄스!
             </button>
-            <button type="button" onclick="summonNewCreature()" class="px-4 py-2 rounded-xl text-sm sm:text-base font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow transition">
+            <button type="button" id="summon-creature-btn" onclick="summonNewCreature()" class="px-4 py-2 rounded-xl text-sm sm:text-base font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow transition">
               ✨ 새 친구 소환 (-5⭐)
             </button>
           </div>
         </div>
+
+        <div id="village-summon-lock-banner" class="hidden rounded-xl px-4 py-2.5 bg-amber-50 border border-amber-200 text-xs sm:text-sm font-extrabold text-amber-900"></div>
 
         <div class="flex flex-wrap items-center gap-1.5">
           <button type="button" onclick="setVillageZone('all')" data-zone="all" class="zone-btn px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white">🌈 전체 마을</button>
@@ -620,6 +649,11 @@
           { key: 'reading30', label: '김국희과제', star: 1 },
           { key: 'planning', label: 'eie과제', star: 1 },
           { key: 'reflection', label: '30분 책 읽기', star: 1 }
+        ],
+        choreTasks: [
+          { key: 'chore_1', label: '책상 / 침대 정리', star: 1 },
+          { key: 'chore_2', label: '옷, 가방, 신발 정리', star: 1 },
+          { key: 'chore_3', label: '거실 청소기 돌리기', star: 1 }
         ]
       },
       donghyun: {
@@ -629,6 +663,11 @@
           { key: 'reading30', label: '김국희 과제', star: 1 },
           { key: 'planning', label: '비비드 과제', star: 1 },
           { key: 'reflection', label: '30분 책 읽기', star: 1 }
+        ],
+        choreTasks: [
+          { key: 'chore_1', label: '책상 / 침대 정리', star: 1 },
+          { key: 'chore_2', label: '옷, 가방, 신발 정리', star: 1 },
+          { key: 'chore_3', label: '방 청소기 돌리기', star: 1 }
         ]
       }
     };
@@ -637,7 +676,23 @@
       { key: '엄마국어', label: '엄마국어', star: 2 },
       { key: '엄마수학', label: '엄마수학', star: 2 }
     ];
+    const LEGACY_CHORE_LABELS = ['식탁·방 정리정돈', '설거지·집안일 돕기', '내 물건·신발 제자리'];
+    const DEFAULT_CHORE_TASKS = [
+      { key: 'chore_1', label: '책상 / 침대 정리', star: 1 },
+      { key: 'chore_2', label: '옷, 가방, 신발 정리', star: 1 },
+      { key: 'chore_3', label: '거실 청소기 돌리기', star: 1 }
+    ];
     const DEFAULT_MOM_REQUIRED_DAYS = [0, 2, 4];
+
+    function getDefaultChoresForChild(childId) {
+      const cfg = CHILD_CONFIGS[childId];
+      return cloneTaskList(cfg?.choreTasks || DEFAULT_CHORE_TASKS);
+    }
+
+    function isLegacyDefaultChores(list) {
+      if (!Array.isArray(list) || list.length !== 3) return false;
+      return list.every((item, idx) => String(item?.label || '').trim() === LEGACY_CHORE_LABELS[idx]);
+    }
 
     function cloneTaskList(list) {
       return (Array.isArray(list) ? list : []).map(item => ({
@@ -668,17 +723,20 @@
       const cfg = CHILD_CONFIGS[childId];
       const defaultDaily = cloneTaskList(cfg.dailyTasks);
       const defaultMom = cloneTaskList(DEFAULT_MOM_TASKS);
+      const defaultChores = getDefaultChoresForChild(childId);
       return {
         stars: 0,
         partner: { ...cfg.partnerDefault },
         customDailyTasks: defaultDaily,
         customMomTasks: defaultMom,
+        customChoreTasks: defaultChores,
         momRequiredDays: [...DEFAULT_MOM_REQUIRED_DAYS],
         taskHistory: [
           {
             effectiveFrom: '2000-01-01',
             dailyTasks: cloneTaskList(defaultDaily),
             momTasks: cloneTaskList(defaultMom),
+            choreTasks: cloneTaskList(defaultChores),
             momRequiredDays: [...DEFAULT_MOM_REQUIRED_DAYS]
           }
         ],
@@ -703,6 +761,9 @@
       const customMomTasks = Array.isArray(src.customMomTasks) && src.customMomTasks.length > 0
         ? cloneTaskList(src.customMomTasks)
         : base.customMomTasks;
+      const customChoreTasks = Array.isArray(src.customChoreTasks) && src.customChoreTasks.length === 3 && !isLegacyDefaultChores(src.customChoreTasks)
+        ? cloneTaskList(src.customChoreTasks)
+        : base.customChoreTasks;
       const momRequiredDays = Array.isArray(src.momRequiredDays)
         ? src.momRequiredDays.map(Number).filter(n => n >= 0 && n <= 6)
         : base.momRequiredDays;
@@ -711,6 +772,11 @@
             effectiveFrom: String(entry.effectiveFrom || '2000-01-01'),
             dailyTasks: cloneTaskList(entry.dailyTasks && entry.dailyTasks.length ? entry.dailyTasks : customDailyTasks),
             momTasks: cloneTaskList(entry.momTasks && entry.momTasks.length ? entry.momTasks : customMomTasks),
+            choreTasks: cloneTaskList(
+              entry.choreTasks && entry.choreTasks.length === 3 && !isLegacyDefaultChores(entry.choreTasks)
+                ? entry.choreTasks
+                : customChoreTasks
+            ),
             momRequiredDays: Array.isArray(entry.momRequiredDays)
               ? entry.momRequiredDays.map(Number).filter(n => n >= 0 && n <= 6)
               : [...momRequiredDays]
@@ -720,6 +786,7 @@
               effectiveFrom: '2000-01-01',
               dailyTasks: cloneTaskList(customDailyTasks),
               momTasks: cloneTaskList(customMomTasks),
+              choreTasks: cloneTaskList(customChoreTasks),
               momRequiredDays: [...momRequiredDays]
             }
           ];
@@ -730,6 +797,7 @@
         partner: { ...base.partner, ...(src.partner || {}) },
         customDailyTasks,
         customMomTasks,
+        customChoreTasks,
         momRequiredDays,
         taskHistory,
         dailyChecks: { ...base.dailyChecks, ...(src.dailyChecks || {}) },
@@ -752,13 +820,16 @@
       const fallbackMom = Array.isArray(child?.customMomTasks) && child.customMomTasks.length
         ? child.customMomTasks
         : DEFAULT_MOM_TASKS;
+      const fallbackChores = Array.isArray(child?.customChoreTasks) && child.customChoreTasks.length === 3
+        ? child.customChoreTasks
+        : getDefaultChoresForChild(childId);
       const fallbackDays = Array.isArray(child?.momRequiredDays)
         ? child.momRequiredDays
         : DEFAULT_MOM_REQUIRED_DAYS;
 
       const history = Array.isArray(child?.taskHistory) ? child.taskHistory : [];
       if (!history.length) {
-        return { dailyTasks: fallbackDaily, momTasks: fallbackMom, momRequiredDays: fallbackDays };
+        return { dailyTasks: fallbackDaily, momTasks: fallbackMom, choreTasks: fallbackChores, momRequiredDays: fallbackDays };
       }
 
       const sorted = [...history].sort((a, b) => String(a.effectiveFrom).localeCompare(String(b.effectiveFrom)));
@@ -770,7 +841,7 @@
       }
 
       const dayCheckObj = (child?.dailyChecks && typeof child.dailyChecks[dateStr] === 'object' && child.dailyChecks[dateStr]) || {};
-      const recordedDailyKeys = Object.keys(dayCheckObj).filter(k => k !== 'praiseCount' && !!dayCheckObj[k]);
+      const recordedDailyKeys = Object.keys(dayCheckObj).filter(k => k !== 'praiseCount' && !k.startsWith('chore_') && !!dayCheckObj[k]);
       const baseDaily = cloneTaskList(matched.dailyTasks || fallbackDaily);
       const knownDailyKeys = new Set(baseDaily.map(t => t.key));
       recordedDailyKeys.forEach(rk => {
@@ -808,6 +879,7 @@
       return {
         dailyTasks: baseDaily,
         momTasks: baseMom,
+        choreTasks: cloneTaskList(matched.choreTasks && matched.choreTasks.length === 3 ? matched.choreTasks : fallbackChores),
         momRequiredDays: Array.isArray(matched.momRequiredDays) ? matched.momRequiredDays : fallbackDays
       };
     }
@@ -1223,6 +1295,7 @@
       childId: 'changhyun',
       dailyTasks: [],
       momTasks: [],
+      choreTasks: [],
       momRequiredDays: [0, 2, 4]
     };
 
@@ -1248,6 +1321,9 @@
       taskSettingsDraft.momTasks = cloneTaskList(
         child.customMomTasks && child.customMomTasks.length ? child.customMomTasks : DEFAULT_MOM_TASKS
       );
+      taskSettingsDraft.choreTasks = cloneTaskList(
+        child.customChoreTasks && child.customChoreTasks.length === 3 ? child.customChoreTasks : getDefaultChoresForChild(cid)
+      );
       taskSettingsDraft.momRequiredDays = Array.isArray(child.momRequiredDays)
         ? [...child.momRequiredDays]
         : [...DEFAULT_MOM_REQUIRED_DAYS];
@@ -1267,6 +1343,13 @@
         const starEl = row.querySelector('[data-field="star"]');
         taskSettingsDraft.dailyTasks[idx].label = (labelEl?.value || '').trim();
         taskSettingsDraft.dailyTasks[idx].star = Math.max(1, parseInt(starEl?.value || '1', 10) || 1);
+      });
+      document.querySelectorAll('#task-settings-chores-rows [data-row-idx]').forEach(row => {
+        const idx = Number(row.dataset.rowIdx);
+        if (!taskSettingsDraft.choreTasks[idx]) return;
+        const labelEl = row.querySelector('[data-field="label"]');
+        taskSettingsDraft.choreTasks[idx].label = (labelEl?.value || '').trim();
+        taskSettingsDraft.choreTasks[idx].star = 1;
       });
       document.querySelectorAll('#task-settings-mom-rows [data-row-idx]').forEach(row => {
         const idx = Number(row.dataset.rowIdx);
@@ -1316,6 +1399,17 @@
               <span class="text-xs font-extrabold text-purple-700">⭐</span>
             </div>
             <button type="button" onclick="removeTaskSettingRow('mom', ${idx})" class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-rose-50 hover:bg-rose-100 text-rose-600 transition shrink-0">삭제</button>
+          </div>
+        `).join('');
+      }
+
+      const choresWrap = document.getElementById('task-settings-chores-rows');
+      if (choresWrap) {
+        choresWrap.innerHTML = taskSettingsDraft.choreTasks.map((t, idx) => `
+          <div data-row-idx="${idx}" class="flex items-center gap-2 bg-white p-2 rounded-xl border border-teal-100">
+            <span class="text-xs font-extrabold text-teal-700 px-1.5 shrink-0">${idx + 1}.</span>
+            <input type="text" data-field="label" value="${escapeHtml(t.label)}" placeholder="필수 집안일 이름 입력" class="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-slate-200 text-sm sm:text-base font-bold text-slate-800" />
+            <span class="text-xs font-extrabold text-teal-700 px-2 shrink-0">+1⭐</span>
           </div>
         `).join('');
       }
@@ -1389,6 +1483,7 @@
       const cfg = CHILD_CONFIGS[taskSettingsDraft.childId] || CHILD_CONFIGS.changhyun;
       taskSettingsDraft.dailyTasks = cloneTaskList(cfg.dailyTasks);
       taskSettingsDraft.momTasks = cloneTaskList(DEFAULT_MOM_TASKS);
+      taskSettingsDraft.choreTasks = getDefaultChoresForChild(taskSettingsDraft.childId);
       taskSettingsDraft.momRequiredDays = [...DEFAULT_MOM_REQUIRED_DAYS];
       renderTaskSettingsForm();
       showToast('기본 과제 목록으로 되돌렸어요. 저장 버튼을 눌러 적용해 주세요!', 'info');
@@ -1396,6 +1491,8 @@
 
     function saveTaskSettings() {
       syncTaskSettingsDraftFromInputs();
+      const cid = taskSettingsDraft.childId;
+      const defaultChoresForChild = getDefaultChoresForChild(cid);
       const cleanedDaily = taskSettingsDraft.dailyTasks
         .filter(t => t.label.trim().length > 0)
         .map((t, i) => ({
@@ -1410,13 +1507,17 @@
           label: t.label.trim(),
           star: Math.max(1, parseInt(t.star, 10) || 2)
         }));
+      const cleanedChores = taskSettingsDraft.choreTasks.map((t, i) => ({
+        key: `chore_${i + 1}`,
+        label: (t.label || '').trim() || defaultChoresForChild[i].label,
+        star: 1
+      }));
 
       if (!cleanedDaily.length || !cleanedMom.length) {
         showToast('매일 약속과 엄마과제에 각각 1개 이상의 이름을 입력해 주세요!', 'warn');
         return;
       }
 
-      const cid = taskSettingsDraft.childId;
       const child = appState.children[cid];
       if (!child) return;
 
@@ -1429,6 +1530,7 @@
           effectiveFrom: '2000-01-01',
           dailyTasks: cloneTaskList(child.customDailyTasks && child.customDailyTasks.length ? child.customDailyTasks : cfg.dailyTasks),
           momTasks: cloneTaskList(child.customMomTasks && child.customMomTasks.length ? child.customMomTasks : DEFAULT_MOM_TASKS),
+          choreTasks: cloneTaskList(child.customChoreTasks && child.customChoreTasks.length === 3 ? child.customChoreTasks : getDefaultChoresForChild(cid)),
           momRequiredDays: Array.isArray(child.momRequiredDays) ? [...child.momRequiredDays] : [...DEFAULT_MOM_REQUIRED_DAYS]
         }];
       }
@@ -1438,6 +1540,7 @@
         effectiveFrom: todayISO,
         dailyTasks: cloneTaskList(cleanedDaily),
         momTasks: cloneTaskList(cleanedMom),
+        choreTasks: cloneTaskList(cleanedChores),
         momRequiredDays: [...requiredDays]
       };
       if (existingTodayIdx !== -1) {
@@ -1448,6 +1551,7 @@
 
       child.customDailyTasks = cloneTaskList(cleanedDaily);
       child.customMomTasks = cloneTaskList(cleanedMom);
+      child.customChoreTasks = cloneTaskList(cleanedChores);
       child.momRequiredDays = [...requiredDays];
 
       saveLocalOnlyState();
@@ -1775,8 +1879,53 @@
       renderAll();
     }
 
+    function getRequiredCompletionStatus(child, childId, dateStr) {
+      const check = child?.dailyChecks?.[dateStr] || {};
+      const dateTasks = getTasksForDate(child, childId, dateStr);
+      const missing = [];
+
+      // 1. 매일 해야 할 약속 (전체 필수)
+      (dateTasks.dailyTasks || []).forEach(t => {
+        if (!check[t.key]) {
+          missing.push(`매일 약속: ${t.label}`);
+        }
+      });
+
+      // 2. 필수 집안일 3가지 (전체 필수)
+      (dateTasks.choreTasks || DEFAULT_CHORE_TASKS).forEach(c => {
+        if (!check[c.key]) {
+          missing.push(`집안일: ${c.label}`);
+        }
+      });
+
+      // 3. 요일별 엄마과제 (필수 요일인 경우 전체 필수)
+      const [y, m, d] = String(dateStr || getTodayISO()).split('-').map(Number);
+      const dayOfWeek = new Date(y, m - 1, d).getDay();
+      const isRequiredDay = (dateTasks.momRequiredDays || DEFAULT_MOM_REQUIRED_DAYS).includes(dayOfWeek);
+      if (isRequiredDay) {
+        (dateTasks.momTasks || []).forEach(t => {
+          const mKey = `mom_${dateStr}_${t.key}`;
+          if (!child?.dailyChecks?.[mKey]) {
+            missing.push(`엄마과제: ${t.label}`);
+          }
+        });
+      }
+
+      return {
+        allDone: missing.length === 0,
+        missing
+      };
+    }
+
     function summonNewCreature() {
       const child = getActiveChild();
+      const reqStatus = getRequiredCompletionStatus(child, appState.activeChild, appState.activeDate);
+      if (!reqStatus.allDone) {
+        const preview = reqStatus.missing.slice(0, 2).join(', ');
+        const extraCnt = reqStatus.missing.length > 2 ? ` 외 ${reqStatus.missing.length - 2}개` : '';
+        showToast(`🔒 오늘의 필수 과제를 모두 끝내야 소환할 수 있어요! (남은 과제: ${preview}${extraCnt})`, 'warn');
+        return;
+      }
       if ((child.stars || 0) < 5) {
         showToast('별이 5개 필요해요! 약속과 독서로 별을 모아보세요.', 'warn');
         return;
@@ -2038,8 +2187,8 @@
       const dateStr = appState.activeDate;
       if (!child.selfTasksByDate) child.selfTasksByDate = {};
       if (!child.selfTasksByDate[dateStr]) child.selfTasksByDate[dateStr] = [];
-      if (child.selfTasksByDate[dateStr].length >= 7) {
-        showToast('하루 최대 7개까지 추가할 수 있어요!', 'warn');
+      if (child.selfTasksByDate[dateStr].length >= 4) {
+        showToast('추가로 스스로 한 일은 하루 최대 4개까지 추가할 수 있어요! (필수 집안일 3개 별도)', 'warn');
         return;
       }
       child.selfTasksByDate[dateStr].push({
@@ -2052,6 +2201,24 @@
       saveState('child');
       renderAll();
       showToast(`🌱 '${title}' 추가! +1⭐ 적립했어요!`, 'success');
+    }
+
+    function toggleChoreTask(choreKey) {
+      const child = getActiveChild();
+      const dateStr = appState.activeDate;
+      if (!child.dailyChecks[dateStr]) child.dailyChecks[dateStr] = {};
+      if (!child.checkTimestamps) child.checkTimestamps = {};
+      const nextVal = !child.dailyChecks[dateStr][choreKey];
+      child.dailyChecks[dateStr][choreKey] = nextVal;
+      child.checkTimestamps[`${dateStr}_${choreKey}`] = Date.now();
+      child.checkTimestamps[`${dateStr}__updatedAt`] = Date.now();
+      child.stars = Math.max(0, (child.stars || 0) + (nextVal ? 1 : -1));
+      child.starsUpdatedAt = Date.now();
+      saveState('child');
+      renderAll();
+      if (nextVal) {
+        showToast('🏠 필수 집안일 완료! +1⭐ 적립했어요!', 'success');
+      }
     }
 
     function removeSelfTask(taskId) {
@@ -2077,86 +2244,105 @@
       child.starsUpdatedAt = Date.now();
       saveState('child');
       renderAll();
-      showToast('💮 칭찬 도장 쾅! +3⭐ 적립했어요!', 'success');
+      showToast(`💮 칭찬 도장 쾅! (오늘 ${child.dailyChecks[dateStr].praiseCount}개, +3⭐)`, 'success');
     }
 
     // =========================================================================
-    // 3-1. 독서 기록(페이지 기반·책 제목 목록 선택·다음 페이지 자동 제안·수정)
+    // 3-1. 독서 책 이어읽기 & 기록 수정 도우미
     // =========================================================================
     let editingReadingId = null;
 
     function getBookLastPage(child, title) {
-      const cleanTitle = String(title || '').trim();
-      if (!cleanTitle || !child) return 0;
-      const libBook = (child.library || []).find(b => b.title === cleanTitle);
-      if (libBook && Number(libBook.lastPage) > 0) return Number(libBook.lastPage);
-      const matchedLogs = (child.readings || []).filter(r => String(r.title || '').trim() === cleanTitle);
-      let maxEnd = 0;
-      matchedLogs.forEach(r => {
-        const endP = Number(r.endPage || 0);
-        if (endP > maxEnd) maxEnd = endP;
+      const norm = String(title || '').trim().toLowerCase();
+      if (!norm) return 0;
+      let maxPage = 0;
+      (child.readings || []).forEach(r => {
+        if (String(r.title || '').trim().toLowerCase() === norm) {
+          const endP = Number(r.endPage || r.pagesRead || 0);
+          if (endP > maxPage) maxPage = endP;
+        }
       });
-      return maxEnd;
+      (child.library || []).forEach(b => {
+        if (String(b.title || '').trim().toLowerCase() === norm) {
+          const lp = Number(b.lastPage || 0);
+          if (lp > maxPage) maxPage = lp;
+        }
+      });
+      return maxPage;
     }
 
-    function recalculateLibraryFromReadings(child) {
-      const map = new Map();
-      const chronological = [...(child.readings || [])].reverse();
-      chronological.forEach(r => {
-        const title = String(r.title || '').trim();
-        if (!title) return;
-        const startP = Math.max(1, parseInt(r.startPage || 1, 10) || 1);
-        const endP = Math.max(startP, parseInt(r.endPage || startP, 10) || startP);
-        const pagesRead = Math.max(1, parseInt(r.pagesRead || (endP - startP + 1), 10) || 1);
-        const prev = map.get(title) || {
-          title,
-          readCount: 0,
-          totalPages: 0,
-          lastPage: 0,
-          lastDate: r.date || ''
-        };
-        prev.readCount += 1;
-        prev.totalPages += pagesRead;
-        if (endP > prev.lastPage) prev.lastPage = endP;
-        if (!prev.lastDate || String(r.date || '') >= String(prev.lastDate)) {
-          prev.lastDate = r.date || prev.lastDate;
-        }
-        map.set(title, prev);
-      });
-      child.library = Array.from(map.values()).sort((a, b) =>
-        String(b.lastDate || '').localeCompare(String(a.lastDate || ''))
-      );
+    function onBookTitleInput(val) {
+      const title = String(val || '').trim();
+      if (!title || editingReadingId !== null) return;
+      const child = getActiveChild();
+      const lastPage = getBookLastPage(child, title);
+      const startEl = document.getElementById('book-start-page-input');
+      if (startEl && lastPage > 0) {
+        startEl.value = String(lastPage + 1);
+      }
     }
 
     function syncReadingBookSelector(child) {
       const datalistEl = document.getElementById('active-books-datalist');
       if (!datalistEl) return;
 
-      const books = child.library || [];
-      datalistEl.innerHTML = books.map(b => {
-        const lastP = Number(b.lastPage || 0);
-        const label = lastP > 0 ? `현재 ${lastP}쪽 · 다음 ${lastP + 1}쪽부터` : '';
-        return `<option value="${escapeHtml(b.title)}" label="${escapeHtml(label)}"></option>`;
-      }).join('');
+      const bookMap = new Map();
+      (child.library || []).forEach(b => {
+        const key = String(b.title || '').trim().toLowerCase();
+        if (key && !bookMap.has(key)) {
+          bookMap.set(key, b.title);
+        }
+      });
+      (child.readings || []).forEach(r => {
+        const key = String(r.title || '').trim().toLowerCase();
+        if (key && !bookMap.has(key)) {
+          bookMap.set(key, r.title);
+        }
+      });
+
+      const books = Array.from(bookMap.values());
+      datalistEl.innerHTML = books
+        .map(title => `<option value="${escapeHtml(title)}"></option>`)
+        .join('');
     }
 
-    function onBookTitleInput(rawTitle) {
-      if (editingReadingId !== null) return;
-      const cleanTitle = String(rawTitle || '').trim();
-      const child = getActiveChild();
-      const startInput = document.getElementById('book-start-page-input');
-      const endInput = document.getElementById('book-end-page-input');
-      if (!cleanTitle) {
-        if (startInput) startInput.value = '';
-        if (endInput) endInput.value = '';
-        return;
-      }
-      const matchedBook = (child.library || []).find(b => b.title === cleanTitle);
-      if (matchedBook) {
-        const lastPage = getBookLastPage(child, cleanTitle);
-        const nextStart = lastPage > 0 ? lastPage + 1 : 1;
-        if (startInput) startInput.value = String(nextStart);
-      }
+    function recalculateLibraryFromReadings(child) {
+      const map = new Map();
+      const sorted = [...(child.readings || [])].sort((a, b) => {
+        const dCmp = String(a.date || '').localeCompare(String(b.date || ''));
+        if (dCmp !== 0) return dCmp;
+        return Number(a.id || 0) - Number(b.id || 0);
+      });
+
+      sorted.forEach(r => {
+        const title = String(r.title || '').trim();
+        if (!title) return;
+        const key = title.toLowerCase();
+        const startP = Number(r.startPage || 1);
+        const endP = Number(r.endPage || (startP + Math.max(0, Number(r.pagesRead || 1) - 1)));
+        const pagesCnt = Number(r.pagesRead || Math.max(1, endP - startP + 1));
+
+        const prev = map.get(key);
+        if (prev) {
+          prev.title = title;
+          prev.readCount += 1;
+          prev.totalPages += pagesCnt;
+          prev.lastPage = Math.max(prev.lastPage || 0, endP);
+          if (r.date && (!prev.lastDate || r.date >= prev.lastDate)) {
+            prev.lastDate = r.date;
+          }
+        } else {
+          map.set(key, {
+            title,
+            readCount: 1,
+            totalPages: pagesCnt,
+            lastPage: endP,
+            lastDate: r.date || ''
+          });
+        }
+      });
+
+      child.library = Array.from(map.values()).reverse();
     }
 
     function startEditReading(readingId) {
@@ -4083,15 +4269,44 @@
       }
 
       const selfTasks = (child.selfTasksByDate && child.selfTasksByDate[dateStr]) || [];
+      const choreTasks = dateTasks.choreTasks || DEFAULT_CHORE_TASKS;
+      const doneChoresCount = choreTasks.filter(c => !!check[c.key]).length;
+      const totalDoneCount = doneChoresCount + selfTasks.length;
+
       const selfBadge = document.getElementById('self-tasks-count-badge');
       if (selfBadge) {
-        selfBadge.textContent = `${selfTasks.length} / 7개`;
+        selfBadge.textContent = `총 ${totalDoneCount} / 7개`;
+      }
+
+      const choresBadge = document.getElementById('chores-count-badge');
+      if (choresBadge) {
+        choresBadge.textContent = `${doneChoresCount} / 3개 완료`;
+      }
+
+      const choresListEl = document.getElementById('required-chores-list');
+      if (choresListEl) {
+        choresListEl.innerHTML = choreTasks.map(c => {
+          const done = !!check[c.key];
+          return `
+            <button type="button" onclick="toggleChoreTask('${escapeHtml(c.key)}')" class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border text-left transition ${
+              done ? 'bg-teal-600 border-teal-600 text-white shadow-xs' : 'bg-white border-teal-200 text-teal-950 hover:bg-teal-50'
+            }">
+              <span class="text-sm sm:text-base font-extrabold leading-snug">${done ? '✅' : '⬜'} <span class="${done ? 'line-through opacity-90' : ''}">${escapeHtml(c.label)}</span></span>
+              <span class="text-xs font-extrabold px-2 py-0.5 rounded-lg ${done ? 'bg-teal-700 text-teal-100' : 'bg-teal-50 text-teal-700'} shrink-0">+1⭐</span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      const extraSelfBadge = document.getElementById('extra-self-count-badge');
+      if (extraSelfBadge) {
+        extraSelfBadge.textContent = `${selfTasks.length} / 4개`;
       }
 
       const selfListEl = document.getElementById('self-tasks-list');
       if (selfListEl) {
         if (!selfTasks.length) {
-          selfListEl.innerHTML = `<p class="text-sm font-bold text-slate-400">오늘 스스로 해낸 일을 입력해 추가해 보세요! (1개당 +1⭐)</p>`;
+          selfListEl.innerHTML = `<p class="text-sm font-bold text-slate-400">집안일 외에 추가로 스스로 해낸 일을 최대 4개까지 적어보세요! (1개당 +1⭐)</p>`;
         } else {
           selfListEl.innerHTML = selfTasks.map((item, idx) => `
             <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-emerald-50/80 border border-emerald-200">
@@ -4331,7 +4546,8 @@
         const momDoneAny = isoTasks.momTasks.some(t => !!child.dailyChecks?.[`mom_${iso}_${t.key}`])
           || MOM_SUBJECT_OPTIONS.some(subj => !!child.dailyChecks?.[`mom_${iso}_${subj}`])
           || !!child.dailyChecks?.[`mom_${iso}`];
-        const doneTasks = isoTasks.dailyTasks.filter(t => !!dayCheck[t.key]).length + (momDoneAny ? 1 : 0);
+        const doneChores = (isoTasks.choreTasks || DEFAULT_CHORE_TASKS).filter(c => !!dayCheck[c.key]).length;
+        const doneTasks = isoTasks.dailyTasks.filter(t => !!dayCheck[t.key]).length + doneChores + (momDoneAny ? 1 : 0);
         const isSelected = iso === dateStr;
 
         html += `
@@ -4363,6 +4579,27 @@
       const countBadge = document.getElementById('creature-count-badge');
       const dexGrid = document.getElementById('creature-dex-grid');
       const pageWrap = document.getElementById('creature-dex-pagination');
+      const summonBtn = document.getElementById('summon-creature-btn');
+      const summonLockBanner = document.getElementById('village-summon-lock-banner');
+
+      const reqStatus = getRequiredCompletionStatus(child, appState.activeChild, appState.activeDate);
+      if (summonBtn) {
+        if (reqStatus.allDone) {
+          summonBtn.className = 'px-4 py-2 rounded-xl text-sm sm:text-base font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow transition';
+          summonBtn.textContent = '✨ 새 친구 소환 (-5⭐)';
+        } else {
+          summonBtn.className = 'px-4 py-2 rounded-xl text-sm sm:text-base font-extrabold bg-slate-300 text-slate-600 cursor-not-allowed transition';
+          summonBtn.textContent = `🔒 필수과제 ${reqStatus.missing.length}개 남음`;
+        }
+      }
+      if (summonLockBanner) {
+        if (reqStatus.allDone) {
+          summonLockBanner.classList.add('hidden');
+        } else {
+          summonLockBanner.textContent = `🔒 오늘(${appState.activeDate}) 필수 과제를 모두 완료하면 소환 버튼이 열려요! 남은 과제: ${reqStatus.missing.join(' · ')}`;
+          summonLockBanner.classList.remove('hidden');
+        }
+      }
 
       const zone = appState.villageZone || 'all';
       const totalAll = (child.creatures || []).length;

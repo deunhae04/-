@@ -745,6 +745,7 @@
         momSubjectOverrides: {},
         extraReadingDates: {},
         selfTasksByDate: {},
+        deletedSelfTaskIds: {},
         readings: [],
         diaries: [],
         library: [],
@@ -805,6 +806,7 @@
         momSubjectOverrides: { ...base.momSubjectOverrides, ...(src.momSubjectOverrides || {}) },
         extraReadingDates: { ...base.extraReadingDates, ...(src.extraReadingDates || {}) },
         selfTasksByDate: { ...base.selfTasksByDate, ...(src.selfTasksByDate || {}) },
+        deletedSelfTaskIds: { ...base.deletedSelfTaskIds, ...(src.deletedSelfTaskIds || {}) },
         readings: Array.isArray(src.readings) ? src.readings : [],
         diaries: Array.isArray(src.diaries) ? src.diaries : [],
         library: Array.isArray(src.library) ? src.library : [],
@@ -2225,9 +2227,12 @@
       const child = getActiveChild();
       const dateStr = appState.activeDate;
       const list = (child.selfTasksByDate && child.selfTasksByDate[dateStr]) || [];
-      const idx = list.findIndex(item => item.id === taskId);
+      const idx = list.findIndex(item => String(item.id) === String(taskId));
       if (idx === -1) return;
+      const removed = list[idx];
       list.splice(idx, 1);
+      if (!child.deletedSelfTaskIds) child.deletedSelfTaskIds = {};
+      child.deletedSelfTaskIds[String(removed.id)] = Date.now();
       child.stars = Math.max(0, (child.stars || 0) - 1);
       child.starsUpdatedAt = Date.now();
       saveState('child');
@@ -4886,7 +4891,11 @@
             }
           });
 
-          // 스스로 한 일 날짜별 병합
+          // 스스로 한 일 날짜별 병합 (삭제된 항목 제외)
+          const mergedDeletedSelfIds = {
+            ...(localNorm.deletedSelfTaskIds || {}),
+            ...(remoteNorm.deletedSelfTaskIds || {})
+          };
           const mergedSelfTasks = { ...(localNorm.selfTasksByDate || {}) };
           new Set([
             ...Object.keys(localNorm.selfTasksByDate || {}),
@@ -4896,7 +4905,9 @@
             const rList = Array.isArray(remoteNorm.selfTasksByDate?.[dKey]) ? remoteNorm.selfTasksByDate[dKey] : [];
             const itemMap = new Map();
             [...rList, ...lList].forEach(item => {
-              if (item && item.id) itemMap.set(String(item.id), item);
+              if (item && item.id && !mergedDeletedSelfIds[String(item.id)]) {
+                itemMap.set(String(item.id), item);
+              }
             });
             mergedSelfTasks[dKey] = Array.from(itemMap.values());
           });
@@ -4985,6 +4996,7 @@
             checkTimestamps: mergedTimestamps,
             extraReadingDates: mergedExtra,
             selfTasksByDate: mergedSelfTasks,
+            deletedSelfTaskIds: mergedDeletedSelfIds,
             readings: mergedReadings,
             diaries: mergedDiaries,
             creatures: mergedCreatures,
